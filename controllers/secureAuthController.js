@@ -473,13 +473,29 @@ class SecureAuthController {
    * Register FCM Token for push notifications
    */
   registerFcmToken = catchAsync(async (req, res) => {
-    const email = req.body?.email || req.body?.userEmail;
-    let { organizationId, fcmToken, deviceId, deviceInfo } = req.body || {};
+    // SECURITY: the FCM token is bound to the AUTHENTICATED caller only.
+    // This endpoint used to accept any email from the body, which let any
+    // internet caller attach their own device to a victim's account (push
+    // interception of emergency/billing messages) or displace the victim's
+    // token (notification denial of service).
+    const authenticatedEmail = req.user && req.user.email;
+    if (!authenticatedEmail) {
+      return res.status(401).json(
+        SecureErrorHandler.createErrorResponse(
+          'Authentication required',
+          401,
+          'AUTH_REQUIRED'
+        )
+      );
+    }
 
-    if (!email || !fcmToken) {
+    const { fcmToken, deviceId, deviceInfo } = req.body || {};
+    const requestedEmail = req.body?.email || req.body?.userEmail;
+
+    if (!fcmToken) {
       return res.status(400).json(
         SecureErrorHandler.createErrorResponse(
-          'Email and FCM Token are required',
+          'FCM Token is required',
           400,
           'MISSING_FIELDS'
         )
@@ -497,9 +513,34 @@ class SecureAuthController {
       );
     }
 
-    const user = await User.findOne(
-      organizationId ? { email: email, organizationId } : { email: email }
-    ).select('email organizationId');
+    const email = authenticatedEmail;
+    if (
+      requestedEmail &&
+      String(requestedEmail).toLowerCase() !== String(email).toLowerCase()
+    ) {
+      logger.security('FCM token registration email mismatch', {
+        action: 'FCM_TOKEN_EMAIL_MISMATCH',
+        authenticatedEmail: email,
+        requestedEmail,
+        ip: req.ip,
+      });
+      return res.status(403).json(
+        SecureErrorHandler.createErrorResponse(
+          'Cannot register a push token for another user',
+          403,
+          'EMAIL_MISMATCH'
+        )
+      );
+    }
+
+    // Organization can never come from the request: use the validated
+    // membership context, falling back to the caller's primary org.
+    const organizationId =
+      (req.organizationContext && req.organizationContext.organizationId) ||
+      req.user.organizationId ||
+      null;
+
+    const user = await User.findOne({ email }).select('email organizationId');
 
     if (!user) {
       return res.status(404).json(
@@ -509,10 +550,6 @@ class SecureAuthController {
           'USER_NOT_FOUND'
         )
       );
-    }
-
-    if (!organizationId) {
-      organizationId = user.organizationId;
     }
 
     // Non-blocking token format validation — log warnings but never reject a
@@ -1198,6 +1235,29 @@ class SecureAuthController {
       userId: req.user?.userId,
       ip: req.ip
     });
+
+    // Revoke this device's push token so a signed-out session stops receiving
+    // the account's notifications on a shared device. Only the caller's own
+    // token is removed — other devices stay registered.
+    try {
+      const email = req.user?.email;
+      const { fcmToken } = req.body || {};
+      if (email) {
+        if (typeof fcmToken === 'string' && fcmToken.trim() !== '') {
+          await FcmToken.deleteOne({
+            fcmToken: fcmToken.trim(),
+            userEmail: email
+          });
+        }
+        await User.updateOne({ email }, { $unset: { fcmToken: "" } });
+      }
+    } catch (error) {
+      // Logout must never fail because token cleanup did.
+      logger.error('FCM token cleanup on logout failed', {
+        error: error.message,
+        userId: req.user?.userId
+      });
+    }
 
     res.status(200).json(
       SecureErrorHandler.createSuccessResponse(

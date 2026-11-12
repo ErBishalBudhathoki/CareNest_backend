@@ -2,6 +2,53 @@ const organizationService = require('../services/organizationService');
 const logger = require('../config/logger');
 const catchAsync = require('../utils/catchAsync');
 
+/**
+ * Resolve the target organization from the server-verified membership context.
+ *
+ * `organizationContextMiddleware` validates membership using the request
+ * HEADER first, while these handlers previously read `req.params
+ * .organizationId` directly. A caller could therefore validate membership in
+ * their own org (header) and read another org's roster (param). The context is
+ * the only trusted source; a param that disagrees is rejected outright.
+ */
+function resolveOrganizationId(req, res) {
+  const contextOrgId = req.organizationContext && req.organizationContext.organizationId
+    ? String(req.organizationContext.organizationId)
+    : '';
+  const paramOrgId = req.params && req.params.organizationId
+    ? String(req.params.organizationId)
+    : '';
+
+  if (!contextOrgId) {
+    res.status(400).json({
+      success: false,
+      statusCode: 400,
+      code: 'ORG_CONTEXT_REQUIRED',
+      message: 'Organization context required',
+    });
+    return null;
+  }
+
+  if (paramOrgId && paramOrgId !== contextOrgId) {
+    logger.security('Organization param does not match validated membership', {
+      userId: req.user ? req.user.userId : 'unknown',
+      paramOrganizationId: paramOrgId,
+      contextOrganizationId: contextOrgId,
+      path: req.originalUrl || req.path,
+      ip: req.ip,
+    });
+    res.status(403).json({
+      success: false,
+      statusCode: 403,
+      code: 'ORGANIZATION_MISMATCH',
+      message: 'Requested organization does not match the active organization',
+    });
+    return null;
+  }
+
+  return contextOrgId;
+}
+
 class OrganizationController {
   createOrganization = catchAsync(async (req, res) => {
     const { organizationName, ownerEmail } = req.body;
@@ -131,13 +178,8 @@ class OrganizationController {
   });
 
   getOrganizationById = catchAsync(async (req, res) => {
-    const { organizationId } = req.params;
-
-    if (!organizationId) {
-      return res.status(400).json({
-        message: "Organization ID is required"
-      });
-    }
+    const organizationId = resolveOrganizationId(req, res);
+    if (!organizationId) return;
 
     const organization = await organizationService.getOrganizationById(
       organizationId,
@@ -164,14 +206,8 @@ class OrganizationController {
   });
 
   sendContactEmailVerification = catchAsync(async (req, res) => {
-    const { organizationId } = req.params;
-
-    if (!organizationId) {
-      return res.status(400).json({
-        success: false,
-        message: 'Organization ID is required',
-      });
-    }
+    const organizationId = resolveOrganizationId(req, res);
+    if (!organizationId) return;
 
     const configuredBaseUrl =
       process.env.BASE_URL ||
@@ -266,14 +302,9 @@ class OrganizationController {
   });
 
   updateOrganizationDetails = catchAsync(async (req, res) => {
-    const { organizationId } = req.params;
+    const organizationId = resolveOrganizationId(req, res);
+    if (!organizationId) return;
     const updates = req.body;
-
-    if (!organizationId) {
-      return res.status(400).json({
-        message: "Organization ID is required"
-      });
-    }
 
     if (updates.logoUrl) {
       const match = updates.logoUrl.match(/(\/uploads\/[^?#]*)/);
@@ -298,14 +329,8 @@ class OrganizationController {
   });
 
   getOrganizationMembers = catchAsync(async (req, res) => {
-    const { organizationId } = req.params;
-
-    if (!organizationId) {
-      return res.status(400).json({
-        statusCode: 400,
-        message: "Organization ID is required"
-      });
-    }
+    const organizationId = resolveOrganizationId(req, res);
+    if (!organizationId) return;
 
     const members = await organizationService.getOrganizationMembers(organizationId);
 
@@ -316,14 +341,8 @@ class OrganizationController {
   });
 
   getOrganizationBusinesses = catchAsync(async (req, res) => {
-    const { organizationId } = req.params;
-
-    if (!organizationId) {
-      return res.status(400).json({
-        statusCode: 400,
-        message: "Organization ID is required"
-      });
-    }
+    const organizationId = resolveOrganizationId(req, res);
+    if (!organizationId) return;
 
     const businesses = await organizationService.getOrganizationBusinesses(organizationId);
 
@@ -334,14 +353,8 @@ class OrganizationController {
   });
 
   getOrganizationClients = catchAsync(async (req, res) => {
-    const { organizationId } = req.params;
-
-    if (!organizationId) {
-      return res.status(400).json({
-        statusCode: 400,
-        message: "Organization ID is required"
-      });
-    }
+    const organizationId = resolveOrganizationId(req, res);
+    if (!organizationId) return;
 
     const clients = await organizationService.getOrganizationClients(organizationId);
 
@@ -352,14 +365,8 @@ class OrganizationController {
   });
 
   getOrganizationDeletedClients = catchAsync(async (req, res) => {
-    const { organizationId } = req.params;
-
-    if (!organizationId) {
-      return res.status(400).json({
-        statusCode: 400,
-        message: "Organization ID is required"
-      });
-    }
+    const organizationId = resolveOrganizationId(req, res);
+    if (!organizationId) return;
 
     const clients = await organizationService.getOrganizationDeletedClients(
       organizationId
@@ -372,14 +379,8 @@ class OrganizationController {
   });
 
   getOrganizationEmployees = catchAsync(async (req, res) => {
-    const { organizationId } = req.params;
-
-    if (!organizationId) {
-      return res.status(400).json({
-        statusCode: 400,
-        message: "Organization ID is required"
-      });
-    }
+    const organizationId = resolveOrganizationId(req, res);
+    if (!organizationId) return;
 
     const employees = await organizationService.getOrganizationEmployees(organizationId);
 
@@ -403,7 +404,8 @@ class OrganizationController {
   });
 
   getBranding = catchAsync(async (req, res) => {
-    const { organizationId } = req.params;
+    const organizationId = resolveOrganizationId(req, res);
+    if (!organizationId) return;
     const branding = await organizationService.getOrganizationBranding(organizationId);
     res.status(200).json({
       data: branding
@@ -411,7 +413,8 @@ class OrganizationController {
   });
 
   updateBranding = catchAsync(async (req, res) => {
-    const { organizationId } = req.params;
+    const organizationId = resolveOrganizationId(req, res);
+    if (!organizationId) return;
     const branding = await organizationService.updateOrganizationBranding(organizationId, req.body);
     res.status(200).json({
       message: "Branding updated successfully",
@@ -434,7 +437,8 @@ class OrganizationController {
    * Allows admin to update organization details after registration
    */
   completeSetup = catchAsync(async (req, res) => {
-    const { organizationId } = req.params;
+    const organizationId = resolveOrganizationId(req, res);
+    if (!organizationId) return;
     const {
       logoUrl,
       abn,

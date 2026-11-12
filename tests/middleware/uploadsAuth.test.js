@@ -2,8 +2,10 @@
  * Uploads static-serving authorization tests.
  *
  * /uploads/logos/* stays public (org branding); every other path under
- * /uploads requires a valid bearer token. Filenames are predictable
- * (fieldname-timestamp-random), so anonymous reads would be enumerable.
+ * /uploads requires a valid bearer token AND must belong to an organization
+ * the caller is an active member of. Filenames are predictable
+ * (fieldname-timestamp-random), so authentication alone would let any tenant
+ * read another tenant's documents.
  */
 const fs = require('fs');
 const path = require('path');
@@ -19,6 +21,17 @@ jest.mock('../../firebase-admin-config', () => ({
 const mockFindOne = jest.fn();
 jest.mock('../../models/User', () => ({
   findOne: mockFindOne,
+}));
+
+// The tenant guard resolves the caller's active memberships when no
+// organization context is present (image loads only send a bearer token).
+jest.mock('../../models/UserOrganization', () => ({
+  find: jest.fn(() => ({
+    select: () => ({
+      lean: async () => [{ organizationId: 'org-id' }],
+    }),
+  })),
+  exists: jest.fn().mockResolvedValue(false),
 }));
 
 jest.mock('../../services/jwtKeyRotationService', () => ({
@@ -52,7 +65,11 @@ const app = require('../../app');
 const uploadsDir = path.join(__dirname, '..', '..', 'uploads');
 const logosDir = path.join(uploadsDir, 'logos');
 const publicFixture = path.join(logosDir, '__auth_test_logo.txt');
-const privateFixture = path.join(uploadsDir, '__auth_test_private.txt');
+const legacyFixture = path.join(uploadsDir, '__auth_test_private.txt');
+const ownOrgDir = path.join(uploadsDir, 'org', 'org-id');
+const otherOrgDir = path.join(uploadsDir, 'org', 'other-org');
+const ownOrgFixture = path.join(ownOrgDir, '__auth_test_owned.txt');
+const otherOrgFixture = path.join(otherOrgDir, '__auth_test_other.txt');
 
 describe('uploads static authorization', () => {
   const originalEnv = { ...process.env };
@@ -60,8 +77,12 @@ describe('uploads static authorization', () => {
   beforeAll(() => {
     process.env.NODE_ENV = 'test';
     fs.mkdirSync(logosDir, { recursive: true });
+    fs.mkdirSync(ownOrgDir, { recursive: true });
+    fs.mkdirSync(otherOrgDir, { recursive: true });
     fs.writeFileSync(publicFixture, 'public-logo-fixture');
-    fs.writeFileSync(privateFixture, 'private-fixture');
+    fs.writeFileSync(legacyFixture, 'private-fixture');
+    fs.writeFileSync(ownOrgFixture, 'owned-fixture');
+    fs.writeFileSync(otherOrgFixture, 'other-tenant-fixture');
 
     mockVerifyIdToken.mockResolvedValue({
       uid: 'test-uid',
@@ -77,7 +98,7 @@ describe('uploads static authorization', () => {
 
   afterAll(() => {
     process.env = { ...originalEnv };
-    for (const f of [publicFixture, privateFixture]) {
+    for (const f of [publicFixture, legacyFixture, ownOrgFixture, otherOrgFixture]) {
       if (fs.existsSync(f)) fs.unlinkSync(f);
     }
     jest.clearAllMocks();
@@ -94,12 +115,27 @@ describe('uploads static authorization', () => {
     expect(res.status).toBe(401);
   });
 
-  test('serves non-logo uploads with a valid bearer token', async () => {
+  test('serves an org-scoped upload owned by the caller organization', async () => {
+    const res = await request(app)
+      .get('/uploads/org/org-id/__auth_test_owned.txt')
+      .set('Authorization', 'Bearer valid-test-token');
+    expect(res.status).toBe(200);
+    expect(res.text).toBe('owned-fixture');
+  });
+
+  test('blocks an org-scoped upload owned by another organization', async () => {
+    const res = await request(app)
+      .get('/uploads/org/other-org/__auth_test_other.txt')
+      .set('Authorization', 'Bearer valid-test-token');
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ code: 'FILE_ORG_MISMATCH' });
+  });
+
+  test('blocks a legacy unscoped upload that no caller-org record references', async () => {
     const res = await request(app)
       .get('/uploads/__auth_test_private.txt')
       .set('Authorization', 'Bearer valid-test-token');
-    expect(res.status).toBe(200);
-    expect(res.text).toBe('private-fixture');
+    expect(res.status).toBe(403);
   });
 
   test('rejects malformed bearer tokens with 401', async () => {

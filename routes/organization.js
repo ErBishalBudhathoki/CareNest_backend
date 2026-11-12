@@ -9,6 +9,7 @@ const {
   organizationContextMiddleware, 
   optionalOrganizationContext 
 } = require('../middleware/organizationContext');
+const { requireMatchingOrganizationNoBodyPin } = require('../middleware/adminSurface');
 
 // Rate limiting
 const orgLimiter = rateLimit({
@@ -67,24 +68,24 @@ router.post('/verify-code', orgLimiter, optionalOrganizationContext, verifyCodeV
 router.post('/switch/:organizationId', strictLimiter, organizationContextMiddleware, organizationIdValidation, handleValidationErrors, organizationController.switchOrganization);
 
 // By ID
-router.get('/:organizationId', orgLimiter, organizationContextMiddleware, organizationIdValidation, handleValidationErrors, organizationController.getOrganizationById);
-router.put('/:organizationId', strictLimiter, organizationContextMiddleware, organizationIdValidation, updateOrgValidation, handleValidationErrors, organizationController.updateOrganizationDetails);
-router.post('/:organizationId/contact-email/send-verification', strictLimiter, organizationContextMiddleware, organizationIdValidation, handleValidationErrors, organizationController.sendContactEmailVerification);
+router.get('/:organizationId', orgLimiter, organizationContextMiddleware, requireMatchingOrganizationNoBodyPin, organizationIdValidation, handleValidationErrors, organizationController.getOrganizationById);
+router.put('/:organizationId', strictLimiter, organizationContextMiddleware, requireMatchingOrganizationNoBodyPin, organizationIdValidation, updateOrgValidation, handleValidationErrors, organizationController.updateOrganizationDetails);
+router.post('/:organizationId/contact-email/send-verification', strictLimiter, organizationContextMiddleware, requireMatchingOrganizationNoBodyPin, organizationIdValidation, handleValidationErrors, organizationController.sendContactEmailVerification);
 // Legacy compatibility for older app builds that used a misspelled path segment.
-router.post('/:organizationId/contacct-email/send-verification', strictLimiter, organizationContextMiddleware, organizationIdValidation, handleValidationErrors, organizationController.sendContactEmailVerification);
+router.post('/:organizationId/contacct-email/send-verification', strictLimiter, organizationContextMiddleware, requireMatchingOrganizationNoBodyPin, organizationIdValidation, handleValidationErrors, organizationController.sendContactEmailVerification);
 
 // Sub-resources
-router.get('/:organizationId/members', orgLimiter, organizationContextMiddleware, organizationIdValidation, handleValidationErrors, organizationController.getOrganizationMembers);
-router.get('/:organizationId/businesses', orgLimiter, organizationContextMiddleware, organizationIdValidation, handleValidationErrors, organizationController.getOrganizationBusinesses);
-router.get('/:organizationId/clients', orgLimiter, organizationContextMiddleware, organizationIdValidation, handleValidationErrors, organizationController.getOrganizationClients);
-router.get('/:organizationId/clients/history', orgLimiter, organizationContextMiddleware, organizationIdValidation, handleValidationErrors, organizationController.getOrganizationDeletedClients);
-router.get('/:organizationId/employees', orgLimiter, organizationContextMiddleware, organizationIdValidation, handleValidationErrors, organizationController.getOrganizationEmployees);
+router.get('/:organizationId/members', orgLimiter, organizationContextMiddleware, requireMatchingOrganizationNoBodyPin, organizationIdValidation, handleValidationErrors, organizationController.getOrganizationMembers);
+router.get('/:organizationId/businesses', orgLimiter, organizationContextMiddleware, requireMatchingOrganizationNoBodyPin, organizationIdValidation, handleValidationErrors, organizationController.getOrganizationBusinesses);
+router.get('/:organizationId/clients', orgLimiter, organizationContextMiddleware, requireMatchingOrganizationNoBodyPin, organizationIdValidation, handleValidationErrors, organizationController.getOrganizationClients);
+router.get('/:organizationId/clients/history', orgLimiter, organizationContextMiddleware, requireMatchingOrganizationNoBodyPin, organizationIdValidation, handleValidationErrors, organizationController.getOrganizationDeletedClients);
+router.get('/:organizationId/employees', orgLimiter, organizationContextMiddleware, requireMatchingOrganizationNoBodyPin, organizationIdValidation, handleValidationErrors, organizationController.getOrganizationEmployees);
 
 // Branding
-router.get('/:organizationId/branding', orgLimiter, organizationContextMiddleware, organizationIdValidation, handleValidationErrors, organizationController.getBranding);
-router.put('/:organizationId/branding', strictLimiter, organizationContextMiddleware, organizationIdValidation, brandingValidation, handleValidationErrors, organizationController.updateBranding);
+router.get('/:organizationId/branding', orgLimiter, organizationContextMiddleware, requireMatchingOrganizationNoBodyPin, organizationIdValidation, handleValidationErrors, organizationController.getBranding);
+router.put('/:organizationId/branding', strictLimiter, organizationContextMiddleware, requireMatchingOrganizationNoBodyPin, organizationIdValidation, brandingValidation, handleValidationErrors, organizationController.updateBranding);
 
 // Complete Setup
-router.post('/:organizationId/complete-setup', strictLimiter, organizationContextMiddleware, organizationIdValidation, handleValidationErrors, organizationController.completeSetup);
+router.post('/:organizationId/complete-setup', strictLimiter, organizationContextMiddleware, requireMatchingOrganizationNoBodyPin, organizationIdValidation, handleValidationErrors, organizationController.completeSetup);
 
 module.exports = router;

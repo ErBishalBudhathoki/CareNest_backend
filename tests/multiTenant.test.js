@@ -68,6 +68,7 @@ describe('Multi-Tenant Features', () => {
     describe('getBranding', () => {
       it('should return branding data', async () => {
         req.params.organizationId = 'org123';
+        req.organizationContext = { organizationId: 'org123', userRole: 'owner' };
         const mockBranding = { primaryColor: '#000000' };
         organizationService.getOrganizationBranding.mockResolvedValue(mockBranding);
 

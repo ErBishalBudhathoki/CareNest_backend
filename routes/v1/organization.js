@@ -258,6 +258,7 @@ router.get(
   '/:organizationId',
   organizationReadLimiter,
   organizationContextMiddleware,
+  requireMatchingOrganizationNoBodyPin,
   organizationIdValidation,
   handleValidationErrors,
   organizationController.getOrganizationById
@@ -313,6 +314,7 @@ router.get(
   '/:organizationId/members',
   organizationReadLimiter,
   organizationContextMiddleware,
+  requireMatchingOrganizationNoBodyPin,
   organizationIdValidation,
   handleValidationErrors,
   organizationController.getOrganizationMembers
@@ -326,6 +328,7 @@ router.get(
   '/:organizationId/businesses',
   organizationReadLimiter,
   organizationContextMiddleware,
+  requireMatchingOrganizationNoBodyPin,
   organizationIdValidation,
   handleValidationErrors,
   organizationController.getOrganizationBusinesses
@@ -339,6 +342,7 @@ router.get(
   '/:organizationId/clients',
   organizationReadLimiter,
   organizationContextMiddleware,
+  requireMatchingOrganizationNoBodyPin,
   organizationIdValidation,
   handleValidationErrors,
   organizationController.getOrganizationClients
@@ -352,6 +356,7 @@ router.get(
   '/:organizationId/clients/history',
   organizationReadLimiter,
   organizationContextMiddleware,
+  requireMatchingOrganizationNoBodyPin,
   organizationIdValidation,
   handleValidationErrors,
   organizationController.getOrganizationDeletedClients
@@ -365,6 +370,7 @@ router.get(
   '/:organizationId/employees',
   organizationReadLimiter,
   organizationContextMiddleware,
+  requireMatchingOrganizationNoBodyPin,
   organizationIdValidation,
   handleValidationErrors,
   organizationController.getOrganizationEmployees
@@ -391,6 +397,7 @@ router.get(
   '/:organizationId/branding',
   organizationReadLimiter,
   organizationContextMiddleware,
+  requireMatchingOrganizationNoBodyPin,
   organizationIdValidation,
   handleValidationErrors,
   organizationController.getBranding

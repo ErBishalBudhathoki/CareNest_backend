@@ -466,6 +466,10 @@ app.use('/uploads/logos', express.static(path.join(__dirname, 'uploads/logos')))
 app.use(
   '/uploads',
   require('./middleware/auth').authenticateUser,
+  // Authentication alone is not tenant authorization: filenames are
+  // predictable, so the caller must belong to the organisation that owns the
+  // file (see services/fileTenantAccessService).
+  require('./middleware/uploadsTenantScope').requireUploadTenantAccess,
   express.static(path.join(__dirname, 'uploads'))
 );
 

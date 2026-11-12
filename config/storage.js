@@ -4,6 +4,7 @@ const multerS3 = require('multer-s3');
 const path = require('path');
 const fs = require('fs');
 const { scopePath } = require('../utils/envScope');
+const { organizationScopedKey } = require('../utils/fileTenantScope');
 
 // Ensure uploads directory exists for local fallback
 const uploadDir = path.join(__dirname, '../uploads');
@@ -129,7 +130,23 @@ if (isR2Configured) {
                 // R2 is a single shared bucket for dev and prod. Prefix the
                 // object path with the environment so a dev upload can never
                 // collide with or overwrite a prod object.
-                const key = scopePath(`${folder}/${file.fieldname}-${uniqueSuffix}${path.extname(file.originalname)}`);
+                const scopedKey = scopePath(`${folder}/${file.fieldname}-${uniqueSuffix}${path.extname(file.originalname)}`);
+
+                // Tenant scoping: when the request carries a validated
+                // organisation context, embed it in the key so private reads
+                // can prove ownership without a database lookup. Logos are
+                // excluded because they are publicly served from `logos/`.
+                let key = scopedKey;
+                const contextOrgId =
+                    req.organizationContext && req.organizationContext.organizationId;
+                if (contextOrgId && folder !== 'logos') {
+                    try {
+                        key = organizationScopedKey(scopedKey, contextOrgId);
+                    } catch (scopeError) {
+                        console.warn(`Could not tenant-scope upload key: ${scopeError.message}`);
+                    }
+                }
+
                 console.log(`Uploading file to R2: ${key}`);
                 cb(null, key);
             }

@@ -10,7 +10,10 @@ function matchesPathPrefix(path, prefix) {
 const PUBLIC_AUTH_ENDPOINT_PREFIXES = [
   '/api/auth/login',
   '/api/auth/register',
-  '/api/auth/register-fcm-token',
+  // NOTE: /api/auth/register-fcm-token is deliberately NOT public. Binding a
+  // device token to an email must require a verified bearer token, otherwise
+  // any caller can register their device to a victim's account (push
+  // interception) or displace the victim's token (notification denial).
   '/api/auth/secure-login',
   '/api/auth/forgot-password',
   '/api/auth/reset-password',

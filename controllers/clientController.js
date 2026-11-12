@@ -45,10 +45,42 @@ class ClientController {
   });
 
   getClients = catchAsync(async (req, res) => {
-    const { organizationId } = req.query;
-    const { userEmail } = req.body;
-    
-    const result = await clientService.getClients(organizationId, userEmail);
+    // Tenant isolation: the organization comes from the validated membership
+    // context, never from the query string. Previously a missing
+    // `?organizationId` skipped the org filter entirely and returned every
+    // tenant's clients, and a supplied one was trusted at face value.
+    const contextOrgId = req.organizationContext && req.organizationContext.organizationId;
+    const requestedOrgId = req.query && req.query.organizationId;
+
+    if (!contextOrgId) {
+      return res.status(400).json({
+        statusCode: 400,
+        success: false,
+        code: 'ORG_CONTEXT_REQUIRED',
+        message: 'Organization context required'
+      });
+    }
+
+    if (requestedOrgId && String(requestedOrgId) !== String(contextOrgId)) {
+      logger.security('Client list requested for a different organization', {
+        userId: req.user ? req.user.userId : 'unknown',
+        requestedOrganizationId: String(requestedOrgId),
+        contextOrganizationId: String(contextOrgId),
+        path: req.originalUrl || req.path,
+        ip: req.ip
+      });
+      return res.status(403).json({
+        statusCode: 403,
+        success: false,
+        code: 'ORGANIZATION_MISMATCH',
+        message: 'Requested organization does not match the active organization'
+      });
+    }
+
+    // Membership was already validated by organizationContextMiddleware; the
+    // service's email/primary-org check would wrongly reject a multi-org user,
+    // so org scoping is enforced by the context id alone.
+    const result = await clientService.getClients(String(contextOrgId));
     res.status(200).json({
       statusCode: 200,
       ...result

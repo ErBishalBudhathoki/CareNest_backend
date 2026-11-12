@@ -120,12 +120,14 @@ router.post('/login',
 /**
  * @route POST /api/auth/register-fcm-token
  * @desc Register FCM token for push notifications
- * @access Public
- * @security App Check required, rate-limited, intentionally available before login
+ * @access Authenticated
+ * @security App Check + Firebase bearer token. The token is bound to the
+ *   verified caller only — never to an email supplied in the body.
  */
 router.post('/register-fcm-token',
   requireAppCheck,
   rateLimitMiddleware('register-fcm-token'),
+  authenticateUser,
   async (req, res) => {
     try {
       const result = await SecureAuthController.registerFcmToken(req, res);

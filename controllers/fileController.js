@@ -9,6 +9,10 @@ const path = require('path');
 const fs = require('fs');
 const logger = require('../config/logger');
 const catchAsync = require('../utils/catchAsync');
+const {
+  authorizePrivateFileAccess,
+  denyFileAccess,
+} = require('../services/fileTenantAccessService');
 
 let r2Client = null;
 
@@ -202,10 +206,23 @@ exports.downloadFile = catchAsync(async (req, res) => {
 
   const fileName = decodeURIComponent(path.basename(parsed.pathname || 'file')) || 'file';
 
-  // Local uploads support.
+  // Local uploads support. Tenant ownership is verified before the file is
+  // touched — a bearer token alone must not unlock another org's uploads.
   if (parsed.pathname.startsWith('/uploads/')) {
     const relativePath = parsed.pathname.replace(/^\/uploads\//, '');
-    const localPath = path.join(__dirname, '..', 'uploads', relativePath);
+    let decodedRelativePath = relativePath;
+    try {
+      decodedRelativePath = decodeURIComponent(relativePath);
+    } catch {
+      return res.status(400).json({ success: false, message: 'Invalid file path' });
+    }
+
+    const localAccess = await authorizePrivateFileAccess(req, decodedRelativePath);
+    if (!localAccess.allowed) {
+      return denyFileAccess(res, localAccess);
+    }
+
+    const localPath = path.join(__dirname, '..', 'uploads', decodedRelativePath);
     if (!localPath.startsWith(path.join(__dirname, '..', 'uploads'))) {
       return res.status(400).json({ success: false, message: 'Invalid file path' });
     }
@@ -233,6 +250,13 @@ exports.downloadFile = catchAsync(async (req, res) => {
     // A dev URL must never be usable to read a prod object (shared bucket).
     if (!isKeyForCurrentScope(key)) {
       return res.status(400).json({ success: false, message: 'Invalid R2 object key' });
+    }
+
+    // Tenant boundary: org-scoped keys must belong to the caller's org, and
+    // legacy keys must be referenced by a record owned by the caller's org.
+    const fileAccess = await authorizePrivateFileAccess(req, key);
+    if (!fileAccess.allowed) {
+      return denyFileAccess(res, fileAccess);
     }
 
     const bucket = process.env.R2_BUCKET_NAME;

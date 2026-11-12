@@ -7,7 +7,8 @@ const { authenticateUser, requireRoles } = require('../middleware/auth');
 const {
   organizationContextMiddleware,
   requireOrganizationOwnership,
-  requireOrganizationMatch
+  requireOrganizationMatch,
+  requireOrganizationQueryMatch
 } = require('../middleware/organizationContext');
 const { requireAdminSurface } = require('../middleware/adminSurface');
 
@@ -40,7 +41,9 @@ router.use(authenticateUser);
 router.post('/activate', clientLimiter, organizationContextMiddleware, body('email').isEmail(), clientController.activateClient);
 router.post('/addClient', clientLimiter, organizationContextMiddleware, addClientValidation, clientController.addClient);
 router.get('/clients/:organizationId', clientLimiter, organizationContextMiddleware, param('organizationId').isMongoId(), requireOrganizationMatch('organizationId'), clientController.getClients);
-router.get('/getClients', clientLimiter, organizationContextMiddleware, clientController.getClients);
+// The controller scopes by `req.organizationContext`; this rejects an
+// explicit `?organizationId=<other org>` before it reaches the handler.
+router.get('/getClients', clientLimiter, organizationContextMiddleware, requireOrganizationQueryMatch('organizationId'), clientController.getClients);
 
 // Get client details by ID
 router.get('/details/:clientId', clientLimiter, organizationContextMiddleware, param('clientId').isMongoId(), requireOrganizationOwnership('clientId', () => require('../models/Client')), clientController.getClientById);
