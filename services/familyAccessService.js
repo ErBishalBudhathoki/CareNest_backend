@@ -544,12 +544,16 @@ exports.inviteFamilyMember = async ({
     },
   });
 
-  if (!emailResult) {
-    const error = new Error(
-      'Family member account was prepared, but the invite email could not be sent. Please try inviting again.'
-    );
-    error.statusCode = 502;
-    throw error;
+  // B59: the member, user account and audit log are already saved at this
+  // point. Throwing a 502 here reported a failure for an invite that exists,
+  // and left a pending member the UI never showed. Return the invite and say
+  // the email did not go out; inviting again resends it (isResend path).
+  const emailSent = Boolean(emailResult);
+  if (!emailSent) {
+    console.warn('Family invite saved but email delivery failed', {
+      familyMemberId: member._id.toString(),
+      clientId: String(clientId),
+    });
   }
 
   return {
@@ -565,7 +569,13 @@ exports.inviteFamilyMember = async ({
     invitedAt: now,
     expiresAt: invitationExpiresAt,
     token: invitationToken,
-    emailSent: true,
+    emailSent,
+    ...(emailSent
+      ? {}
+      : {
+          warning:
+            'The invite was saved, but the email could not be sent. Use Resend invite to try again.',
+        }),
   };
 };
 

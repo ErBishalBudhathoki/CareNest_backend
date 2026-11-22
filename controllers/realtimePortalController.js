@@ -519,6 +519,8 @@ exports.inviteFamilyMember = async (req, res) => {
     res.json({
       success: true,
       data: invitation,
+      emailSent: invitation.emailSent !== false,
+      ...(invitation.warning ? { warning: invitation.warning, message: invitation.warning } : {}),
     });
   } catch (error) {
     console.error('Error inviting family member:', error);
