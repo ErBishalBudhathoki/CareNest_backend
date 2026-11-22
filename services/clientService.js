@@ -306,11 +306,14 @@ class ClientService {
         }
       }
       
-      const query = this.buildNonDeletedClientQuery();
-      if (organizationId) {
-        query.organizationId = safeOrgId;
+      // Tenant isolation (B55): never list clients without an organisation
+      // filter. An empty organizationId used to drop the filter and return
+      // every tenant's clients.
+      if (!safeOrgId) {
+        throw this.createServiceError('Organization context required', 400);
       }
-      
+      const query = this.buildNonDeletedClientQuery({ organizationId: safeOrgId });
+
       const clients = await Client.find(query).lean();
 
       if (!clients || clients.length === 0) {
