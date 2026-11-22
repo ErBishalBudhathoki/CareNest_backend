@@ -10,6 +10,10 @@ const { buildFileProxyUrl } = require('./fileController');
 const logger = require('../utils/logger');
 const fs = require('fs');
 
+// B46: the auth middleware sets `req.user.userId`; `req.user.id` is never set,
+// so every write in this controller stored userId: null.
+const currentUserId = (req) => (req.user && (req.user.userId || req.user.id)) || null;
+
 class TrainingComplianceController {
   _hasAdminAccess(req) {
     const role = String(req.user?.role || '').toLowerCase();
@@ -75,7 +79,7 @@ class TrainingComplianceController {
 
   uploadCertification = catchAsync(async (req, res) => {
     const { name, issuer, expiryDate, notes, certificationNumber, requirementId } = req.body;
-    const userId = req.user.id; // Auth middleware sets this
+    const userId = currentUserId(req); // Auth middleware sets this
 
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'No file uploaded' });
@@ -138,7 +142,7 @@ class TrainingComplianceController {
 
   getCertifications = catchAsync(async (req, res) => {
     const { userId, status } = req.query;
-    const currentUser = req.user.id;
+    const currentUser = currentUserId(req);
     const isAdminUser = this._hasAdminAccess(req);
     const query = {};
 
@@ -159,7 +163,7 @@ class TrainingComplianceController {
   auditCertification = catchAsync(async (req, res) => {
     const { id } = req.params;
     const { status, notes, certificationNumber, expiryDate } = req.body;
-    const auditorId = req.user.id;
+    const auditorId = currentUserId(req);
     const isAdminUser = this._hasAdminAccess(req);
 
     if (!isAdminUser) {
@@ -199,7 +203,7 @@ class TrainingComplianceController {
   updateCertification = catchAsync(async (req, res) => {
     const { id } = req.params;
     const { name, issuer, expiryDate, notes, certificationNumber, requirementId } = req.body;
-    const currentUserId = String(req.user.id);
+    const currentUserId = String(currentUserId(req));
     const isAdminUser = this._hasAdminAccess(req);
 
     const certification = await Certification.findById(id);
@@ -241,7 +245,7 @@ class TrainingComplianceController {
 
   deleteCertification = catchAsync(async (req, res) => {
     const { id } = req.params;
-    const currentUserId = String(req.user.id);
+    const currentUserId = String(currentUserId(req));
     const isAdminUser = this._hasAdminAccess(req);
 
     const certification = await Certification.findById(id);
@@ -271,7 +275,7 @@ class TrainingComplianceController {
       isRequired: req.body.isRequired ?? true,
       isActive: req.body.isActive ?? true,
       roles: Array.isArray(req.body.roles) ? req.body.roles : [],
-      createdBy: req.user.id
+      createdBy: currentUserId(req)
     };
 
     const requirement = await CertificationRequirement.create(payload);
@@ -341,7 +345,7 @@ class TrainingComplianceController {
 
     const payload = {
       ...req.body,
-      createdBy: req.user.id,
+      createdBy: currentUserId(req),
       isPublished: req.body.isPublished ?? true,
       contentType: req.body.contentType || 'Text',
     };
@@ -356,7 +360,7 @@ class TrainingComplianceController {
   getTrainingModules = catchAsync(async (req, res) => {
     const moduleQuery = this._hasAdminAccess(req) ? {} : { isPublished: true };
     const modules = await TrainingModule.find(moduleQuery).sort({ createdAt: -1 });
-    const userId = req.user.id;
+    const userId = currentUserId(req);
 
     // Attach progress
     // Using lean() would be faster but we need to attach virtuals/transforms if any.
@@ -463,7 +467,7 @@ class TrainingComplianceController {
   updateTrainingProgress = catchAsync(async (req, res) => {
     const { id } = req.params; // moduleId
     const { status, progressPercentage } = req.body;
-    const userId = req.user.id;
+    const userId = currentUserId(req);
 
     // Using findOneAndUpdate with upsert
     // We need to handle 'completedAt' logic: set only if becoming completed for first time
@@ -525,7 +529,7 @@ class TrainingComplianceController {
   getChecklists = catchAsync(async (req, res) => {
     await this._ensureDefaultComplianceChecklist();
     const checklists = await ComplianceChecklist.find({ isActive: true });
-    const userId = req.user.id;
+    const userId = currentUserId(req);
 
     const checklistsWithStatus = await Promise.all(checklists.map(async (list) => {
       const status = await UserChecklistStatus.findOne({ 
@@ -600,7 +604,7 @@ class TrainingComplianceController {
 
   updateChecklistStatus = catchAsync(async (req, res) => {
     const { checklistId, completedItems, itemsStatus, isCompleted } = req.body;
-    const userId = req.user.id;
+    const userId = currentUserId(req);
 
     const normalizedCompletedItems = Array.isArray(completedItems)
       ? completedItems
