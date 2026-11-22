@@ -112,5 +112,32 @@ describe('Session 5 Remaining Fixes', () => {
         })
       );
     });
+
+    test('generateInvoiceLineItems resolves organizationId from ClientAssignment when omitted from options', async () => {
+      ClientAssignment.findOne.mockResolvedValueOnce({ organizationId: 'org_from_assignment' });
+      Client.findOne.mockResolvedValue({
+        _id: 'client_1',
+        clientEmail: 'client@example.com',
+        organizationId: 'org_from_assignment',
+      });
+      jest.spyOn(invoiceGenerationService, 'getWorkedTimeData').mockResolvedValue([]);
+
+      try {
+        await invoiceGenerationService.generateInvoiceLineItems(
+          'worker@example.com',
+          'client@example.com',
+          '2026-11-20',
+          '2026-11-25'
+        );
+      } catch (err) {}
+
+      expect(Client.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clientEmail: 'client@example.com',
+          organizationId: 'org_from_assignment',
+          isActive: true,
+        })
+      );
+    });
   });
 });

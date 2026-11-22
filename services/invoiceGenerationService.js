@@ -396,7 +396,19 @@ class InvoiceGenerationService {
       const safeUserEmail = toSafeString(userEmail);
       const safeClientEmail = toSafeString(clientEmail);
       const rawOrgId = typeof options === 'string' ? options : options?.organizationId;
-      const safeOrgId = rawOrgId ? toSafeString(rawOrgId) : null;
+      let safeOrgId = rawOrgId ? toSafeString(rawOrgId) : null;
+
+      // If orgId was not supplied directly in options, resolve it from active assignment
+      if (!safeOrgId) {
+        const potentialAssignment = await ClientAssignment.findOne({
+          userEmail: safeUserEmail,
+          clientEmail: safeClientEmail,
+          isActive: true
+        });
+        if (potentialAssignment?.organizationId) {
+          safeOrgId = toSafeString(potentialAssignment.organizationId);
+        }
+      }
 
       const clientQuery = {
         clientEmail: safeClientEmail,
