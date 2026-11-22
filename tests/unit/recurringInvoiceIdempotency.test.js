@@ -106,11 +106,14 @@ describe('processRecurringInvoicesActivity idempotency', () => {
     expect(firstUpsert[2]).toEqual({ upsert: true });
   });
 
-  test('a unique sparse idempotency index is requested', async () => {
+  test('a unique partial idempotency index (string keys only) is requested', async () => {
     await processRecurringInvoicesActivity();
     expect(mockCollection.createIndex).toHaveBeenCalledWith(
       { 'metadata.idempotencyKey': 1 },
-      expect.objectContaining({ unique: true, sparse: true }),
+      expect.objectContaining({
+        unique: true,
+        partialFilterExpression: { 'metadata.idempotencyKey': { $type: 'string' } },
+      }),
     );
   });
 

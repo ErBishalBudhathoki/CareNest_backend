@@ -36,13 +36,34 @@ function _recurringGenerationKey(parent, generationDate) {
   return `recurring:${String(parent._id)}:${_isoDay(generationDate)}`;
 }
 
-/** Best-effort unique guard. Sparse so pre-existing invoices are unaffected. */
+/**
+ * Best-effort unique guard. Partial on string keys so invoices without a key
+ * (field absent OR legacy explicit null) are never indexed. A plain sparse index
+ * still indexes explicit nulls, which made every keyless POST /api/invoices
+ * collide on E11000 (B54).
+ */
+// `sparse` cannot be combined with `partialFilterExpression` in MongoDB.
+const IDEMPOTENCY_INDEX_OPTIONS = {
+  unique: true,
+  partialFilterExpression: { 'metadata.idempotencyKey': { $type: 'string' } },
+  name: 'uniq_invoice_idempotency',
+};
+
 async function _ensureIdempotencyIndex(collection) {
+  const options = IDEMPOTENCY_INDEX_OPTIONS;
   try {
-    await collection.createIndex(
-      { 'metadata.idempotencyKey': 1 },
-      { unique: true, sparse: true, name: 'uniq_invoice_idempotency' },
-    );
+    try {
+      await collection.createIndex({ 'metadata.idempotencyKey': 1 }, options);
+    } catch (error) {
+      // An older deployment created this name as a plain sparse index.
+      // Replace it with the partial version.
+      if (error && (error.code === 85 || error.code === 86 || error.codeName === 'IndexOptionsConflict' || error.codeName === 'IndexKeySpecsConflict')) {
+        await collection.dropIndex('uniq_invoice_idempotency');
+        await collection.createIndex({ 'metadata.idempotencyKey': 1 }, options);
+      } else {
+        throw error;
+      }
+    }
   } catch (error) {
     // If legacy duplicates block the index, the serial upsert below still
     // protects against Temporal retries. Surface the degraded state.

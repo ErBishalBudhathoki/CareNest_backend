@@ -104,10 +104,13 @@ const invoiceSchema = new mongoose.Schema({
       from: Date,
       to: Date
     },
-    // Milestone 7.1: Explicit idempotency token for network retries and offline sync replay
+    // Milestone 7.1: Explicit idempotency token for network retries and offline sync replay.
+    // No default: the field must be ABSENT when there is no key. A `null` default was
+    // stored on every invoice, and the legacy sparse unique index
+    // `uniq_invoice_idempotency` still indexes explicit nulls, so the second
+    // keyless invoice failed with E11000 (B54).
     idempotencyKey: {
       type: String,
-      default: null,
       index: true,
       sparse: true,
     }

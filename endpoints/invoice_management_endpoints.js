@@ -582,6 +582,11 @@ async function createInvoice(req, res) {
 
     const normalizedLineItems = normalizeLineItems(lineItems, organizationId);
     const hasExpenses = Array.isArray(expenses) && expenses.length > 0;
+    const rawIdempotencyKey = req.get('x-idempotency-key') || metadata?.idempotencyKey;
+    const requestIdempotencyKey =
+      typeof rawIdempotencyKey === 'string' && rawIdempotencyKey.trim()
+        ? rawIdempotencyKey.trim().slice(0, 200)
+        : null;
 
     // Validate required fields
     if (!organizationId || !clientEmail || (!normalizedLineItems.length && !hasExpenses)) {
@@ -651,7 +656,9 @@ async function createInvoice(req, res) {
         priority: metadata.priority || 'normal',
         internalNotes: metadata.internalNotes || '',
         pdfPath: pdfPath || null,
-        pdfArtifactUrl: normalizeObject(pdfArtifact, null)?.url || metadata?.pdfArtifactUrl || null
+        pdfArtifactUrl: normalizeObject(pdfArtifact, null)?.url || metadata?.pdfArtifactUrl || null,
+        // Only set when the caller supplied a real key; never store null (B54).
+        ...(requestIdempotencyKey ? { idempotencyKey: requestIdempotencyKey } : {})
       },
       header: {
         issuer,
