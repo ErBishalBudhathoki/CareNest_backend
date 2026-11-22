@@ -582,7 +582,10 @@ async function createInvoice(req, res) {
 
     const normalizedLineItems = normalizeLineItems(lineItems, organizationId);
     const hasExpenses = Array.isArray(expenses) && expenses.length > 0;
-    const rawIdempotencyKey = req.get('x-idempotency-key') || metadata?.idempotencyKey;
+    const headerKey = typeof req.get === 'function'
+      ? req.get('x-idempotency-key')
+      : (req.headers && (req.headers['x-idempotency-key'] || req.headers['X-Idempotency-Key']));
+    const rawIdempotencyKey = headerKey || metadata?.idempotencyKey;
     const requestIdempotencyKey =
       typeof rawIdempotencyKey === 'string' && rawIdempotencyKey.trim()
         ? rawIdempotencyKey.trim().slice(0, 200)

@@ -72,7 +72,8 @@ class InvoiceController {
       }
 
       // Generate line items using clientAssignment-based extraction
-      const result = await service.generateInvoiceLineItems(userEmail, clientEmail, startDate, endDate);
+      const targetOrgId = req.body.organizationId || req.user?.organizationId;
+      const result = await service.generateInvoiceLineItems(userEmail, clientEmail, startDate, endDate, { organizationId: targetOrgId });
       
       // Get expenses and convert to line items if requested
       let expenses = [];
@@ -260,7 +261,8 @@ class InvoiceController {
       }
 
       // Generate preview without creating audit logs
-      const result = await service.generateInvoiceLineItems(userEmail, clientEmail, startDate, endDate);
+      const targetOrgId = req.query.organizationId || req.user?.organizationId;
+      const result = await service.generateInvoiceLineItems(userEmail, clientEmail, startDate, endDate, { organizationId: targetOrgId });
       
       // Validate the generated line items for NDIS compliance
       const validation = await service.validateInvoiceLineItems(result.lineItems);
@@ -467,10 +469,15 @@ class InvoiceController {
       }).lean();
 
       // Check if client exists
-      const client = await Client.findOne({
+      const targetOrgId = req.body.organizationId || req.user?.organizationId;
+      const clientQuery = {
         clientEmail: clientEmail,
         isActive: true
-      }).lean();
+      };
+      if (targetOrgId) {
+        clientQuery.organizationId = targetOrgId;
+      }
+      const client = await Client.findOne(clientQuery).lean();
 
       // Check for worked time data
       const workedTimeData = await service.getWorkedTimeData(userEmail, clientEmail, startDate, endDate);
@@ -479,7 +486,7 @@ class InvoiceController {
       if (validatePricing && assignment && client) {
         try {
           // Generate a preview to validate pricing
-          const previewResult = await service.generateInvoiceLineItems(userEmail, clientEmail, startDate, endDate);
+          const previewResult = await service.generateInvoiceLineItems(userEmail, clientEmail, startDate, endDate, { organizationId: targetOrgId });
           
           // Enhanced validation with integrated price validation
           pricingValidation = await service.validateInvoiceLineItems(previewResult.lineItems, {
@@ -999,8 +1006,9 @@ class InvoiceController {
         });
       }
 
+      const targetOrgId = req.body.organizationId || req.user?.organizationId;
       // Generate invoice preview for validation
-      const invoiceResult = await service.generateInvoiceLineItems(userEmail, clientEmail, startDate, endDate);
+      const invoiceResult = await service.generateInvoiceLineItems(userEmail, clientEmail, startDate, endDate, { organizationId: targetOrgId });
       
       // Comprehensive validation
       const validation = await service.validateInvoiceLineItems(invoiceResult.lineItems, {
@@ -1009,16 +1017,24 @@ class InvoiceController {
       });
 
       // Get assignment and client details for context
-      const assignment = await ClientAssignment.findOne({
+      const assignmentQuery = {
         userEmail: userEmail,
         clientEmail: clientEmail,
         isActive: true
-      }).lean();
+      };
+      if (targetOrgId) {
+        assignmentQuery.organizationId = targetOrgId;
+      }
+      const assignment = await ClientAssignment.findOne(assignmentQuery).lean();
 
-      const client = await Client.findOne({
+      const clientQuery = {
         clientEmail: clientEmail,
         isActive: true
-      }).lean();
+      };
+      if (targetOrgId) {
+        clientQuery.organizationId = targetOrgId;
+      }
+      const client = await Client.findOne(clientQuery).lean();
 
       // Create comprehensive report
       const report = {

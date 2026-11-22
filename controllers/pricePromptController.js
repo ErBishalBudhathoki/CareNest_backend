@@ -293,7 +293,8 @@ class PricePromptController {
       const currentSessionId = sessionId || uuidv4();
 
       // Generate line items
-      const result = await invoiceService.generateInvoiceLineItems(userEmail, clientEmail, startDate, endDate);
+      const targetOrgId = req.body.organizationId || req.user?.organizationId;
+      const result = await invoiceService.generateInvoiceLineItems(userEmail, clientEmail, startDate, endDate, { organizationId: targetOrgId });
 
       // Check for missing prices and create prompts
       const missingPriceItems = [];

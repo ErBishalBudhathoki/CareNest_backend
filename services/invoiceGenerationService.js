@@ -169,11 +169,15 @@ class InvoiceGenerationService {
       const safeOrgId = toSafeString(organizationId);
       
       // Get client assignment data
-      const assignment = await ClientAssignment.findOne({
+      const assignmentQuery = {
         userEmail: safeUserEmail,
         clientEmail: safeClientEmail,
         isActive: true
-      });
+      };
+      if (safeOrgId) {
+        assignmentQuery.organizationId = safeOrgId;
+      }
+      const assignment = await ClientAssignment.findOne(assignmentQuery);
       
       if (!assignment) {
         return {
@@ -184,10 +188,15 @@ class InvoiceGenerationService {
       }
       
       // Get client data
-      const client = await Client.findOne({
+      const effectiveOrgId = safeOrgId || assignment.organizationId;
+      const clientQuery = {
         clientEmail: safeClientEmail,
         isActive: true
-      });
+      };
+      if (effectiveOrgId) {
+        clientQuery.organizationId = effectiveOrgId;
+      }
+      const client = await Client.findOne(clientQuery);
       
       if (!client) {
         return {
@@ -381,28 +390,41 @@ class InvoiceGenerationService {
    * Generate invoice line items based on clientAssignment data
    * Replaces the random algorithm with intelligent item extraction
    */
-  async generateInvoiceLineItems(userEmail, clientEmail, startDate, endDate) {
+  async generateInvoiceLineItems(userEmail, clientEmail, startDate, endDate, options = {}) {
     try {
       const { toSafeString } = require('../utils/security');
       const safeUserEmail = toSafeString(userEmail);
       const safeClientEmail = toSafeString(clientEmail);
+      const rawOrgId = typeof options === 'string' ? options : options?.organizationId;
+      const safeOrgId = rawOrgId ? toSafeString(rawOrgId) : null;
 
-      // First look up the client
-      const client = await Client.findOne({
+      const clientQuery = {
         clientEmail: safeClientEmail,
         isActive: true
-      });
+      };
+      if (safeOrgId) {
+        clientQuery.organizationId = safeOrgId;
+      }
+
+      // First look up the client
+      const client = await Client.findOne(clientQuery);
 
       if (!client) {
         throw new Error('Client not found or inactive');
       }
 
+      const effectiveOrgId = safeOrgId || client.organizationId;
+
       // Get client assignment data (optional now)
-      const assignment = await ClientAssignment.findOne({
+      const assignmentQuery = {
         userEmail: safeUserEmail,
         clientEmail: safeClientEmail,
         isActive: true
-      });
+      };
+      if (effectiveOrgId) {
+        assignmentQuery.organizationId = effectiveOrgId;
+      }
+      const assignment = await ClientAssignment.findOne(assignmentQuery);
 
       // Get worked time data for the specified period
       const workedTimeData = await this.getWorkedTimeData(userEmail, clientEmail, startDate, endDate);

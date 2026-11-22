@@ -22,7 +22,19 @@ class RequestController {
 
   getRequests = catchAsync(async (req, res) => {
     const { organizationId } = req.params;
-    const filters = req.query;
+    const filters = { ...req.query };
+
+    // Non-elevated users can only see their own requests.
+    const userRoles = Array.isArray(req.user?.roles)
+      ? req.user.roles
+      : (req.user?.role ? [req.user.role] : []);
+    const isElevated = userRoles.some((r) =>
+      ['admin', 'superadmin', 'owner', 'manager'].includes(String(r).toLowerCase())
+    );
+    if (!isElevated) {
+      filters.userId = String(req.user?.userId || req.user?.id || req.user?._id || req.user?.email || '');
+    }
+
     const requests = await requestService.getRequests(organizationId, filters);
     res.status(200).json({
       success: true,
