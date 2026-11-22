@@ -228,9 +228,24 @@ router.use(requireMatchingOrganization);
 router.use(requireAdminSurface);
 
 // Invoice Generation Routes
+// B51: the app deliberately omits startDate/endDate when no period is picked
+// and expects the employee-client's full history. The validator required both,
+// so those calls failed with 400 and produced zero line items. Fill a missing
+// bound before validation: the full-history floor for the start, today for the end.
+const LINE_ITEM_HISTORY_FLOOR = '2000-01-01';
+function defaultLineItemPeriod(req, _res, next) {
+  const body = req.body || {};
+  const isBlank = (v) => v === undefined || v === null || String(v).trim() === '';
+  if (isBlank(body.startDate)) body.startDate = LINE_ITEM_HISTORY_FLOOR;
+  if (isBlank(body.endDate)) body.endDate = new Date().toISOString().slice(0, 10);
+  req.body = body;
+  next();
+}
+
 router.post(
   '/generate-line-items',
   invoiceWriteLimiter,
+  defaultLineItemPeriod,
   generateLineItemsValidation,
   handleValidationErrors,
   invoiceController.generateInvoiceLineItems
