@@ -116,13 +116,28 @@ class LeaveBalanceService {
    * @param {string} leaveType 
    * @param {number} hours 
    */
-  async checkBalance(userEmail, leaveType, hours) {
-    const balances = await this.getBalances(userEmail);
-    // Map leaveType to key
-    let key = leaveType;
-    if (!key.endsWith('Leave') && key !== 'longService') key += 'Leave';
-    if (key === 'longService') key = 'longServiceLeave';
+  /**
+   * Map a leave type as sent by the app (display labels such as "Annual Leave",
+   * "Personal / Carer's Leave") or as stored ("annual", "longService") to the
+   * key returned by getBalances(). Returns null for types that are not backed
+   * by an accrued balance (unpaid, compassionate).
+   */
+  balanceKeyFor(leaveType) {
+    const t = String(leaveType || '').toLowerCase();
+    if (t.includes('annual')) return 'annualLeave';
+    if (t.includes('long')) return 'longServiceLeave';
+    if (t.includes('sick')) return 'sickLeave';
+    if (t.includes('personal') || t.includes('carer')) return 'personalLeave';
+    return null;
+  }
 
+  async checkBalance(userEmail, leaveType, hours) {
+    // B58: the old mapping turned "Annual Leave" into the key "Annual Leave",
+    // which never exists, so every request read a 0h balance.
+    const key = this.balanceKeyFor(leaveType);
+    if (!key) return true; // unpaid / compassionate leave has no balance to check
+
+    const balances = await this.getBalances(userEmail);
     const current = balances[key] || 0;
     return current >= hours;
   }
