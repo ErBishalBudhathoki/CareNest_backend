@@ -166,9 +166,9 @@ const adminOnlyRequests = [
 
   // The organisation invoice profile carries the bank account invoices are
   // paid into.
-  ['GET', `/api/admin-invoice-profile/api/admin-invoice-profile/${ORG_ID}`],
-  ['POST', '/api/admin-invoice-profile/api/admin-invoice-profile'],
-  ['PUT', `/api/admin-invoice-profile/api/admin-invoice-profile/${ORG_ID}`],
+  ['GET', `/api/admin-invoice-profile/${ORG_ID}`],
+  ['POST', '/api/admin-invoice-profile'],
+  ['PUT', `/api/admin-invoice-profile/${ORG_ID}`],
 
   // Bulk actions that change the whole organisation.
   ['POST', '/api/bulk/approve-timesheets'],

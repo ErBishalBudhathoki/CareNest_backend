@@ -427,7 +427,7 @@ function buildProbes(ids) {
       actor: 'bystander',
       expect: 'refused',
       method: 'GET',
-      route: `/admin-invoice-profile/api/admin-invoice-profile/${victimOrgId}`,
+      route: `/admin-invoice-profile/${victimOrgId}`,
       note: 'Non-admin reading the organisation invoice profile (ABN + bank account).',
     },
     // --- A9: bulk actions ---

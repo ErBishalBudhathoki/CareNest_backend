@@ -54,6 +54,9 @@ const profileIdValidation = [
 ];
 
 // Protected routes
+// Paths are relative: this router is mounted at /api/admin-invoice-profile in
+// routes/index.js. They previously repeated the full prefix, so the live URL was
+// /api/admin-invoice-profile/api/admin-invoice-profile/... and every app call 404'd (B53).
 router.use(authenticateUser);
 router.use(requireOrgMembership);
 // The profile carries the organisation's business identity and its bank account
@@ -66,21 +69,21 @@ router.use(requireRoles(['admin', 'owner']));
 /**
  * Create admin invoice profile
  */
-router.post('/api/admin-invoice-profile', adminLimiter, createProfileValidation, handleValidationErrors, adminInvoiceProfileController.createProfile);
+router.post('/', adminLimiter, createProfileValidation, handleValidationErrors, adminInvoiceProfileController.createProfile);
 
 /**
  * Get active admin invoice profile by organization
  */
-router.get('/api/admin-invoice-profile/:organizationId', adminLimiter, organizationIdValidation, handleValidationErrors, adminInvoiceProfileController.getActiveProfile);
+router.get('/:organizationId', adminLimiter, organizationIdValidation, handleValidationErrors, adminInvoiceProfileController.getActiveProfile);
 
 /**
  * Update admin invoice profile
  */
-router.put('/api/admin-invoice-profile/:profileId', strictLimiter, updateProfileValidation, handleValidationErrors, adminInvoiceProfileController.updateProfile);
+router.put('/:profileId', strictLimiter, updateProfileValidation, handleValidationErrors, adminInvoiceProfileController.updateProfile);
 
 /**
  * Soft delete admin invoice profile
  */
-router.delete('/api/admin-invoice-profile/:profileId', strictLimiter, profileIdValidation, handleValidationErrors, adminInvoiceProfileController.deleteProfile);
+router.delete('/:profileId', strictLimiter, profileIdValidation, handleValidationErrors, adminInvoiceProfileController.deleteProfile);
 
 module.exports = router;

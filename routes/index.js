@@ -118,7 +118,7 @@ router.use('/', appointmentRoutes);
 router.use('/worker', workerRoutes);
 router.use('/compliance', complianceRoutes);
 router.use('/multiorg', multiOrgRoutes);
-router.use('/admin-invoice-profile', adminInvoiceProfileRoutes); // Assuming path based on name, verifying below
+router.use('/admin-invoice-profile', adminInvoiceProfileRoutes);
 router.use('/leave', leaveRoutes);
 router.use('/requests', requestRoutes);
 router.use('/trips', tripRoutes);
