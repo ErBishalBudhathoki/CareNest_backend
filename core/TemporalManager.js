@@ -65,20 +65,31 @@ class TemporalManager {
           serverNameOverride: process.env.TEMPORAL_TLS_SERVER_NAME || 'temporal.bishalbudhathoki.com',
         };
 
-        // mTLS: Read certs from GCP Secret Manager volume mounts
-        const caPath = process.env.TEMPORAL_TLS_CA;
-        const certPath = process.env.TEMPORAL_TLS_CERT;
-        const keyPath = process.env.TEMPORAL_TLS_KEY;
+        // mTLS material: accept EITHER a file path (volume-mounted GCP Secret
+        // Manager secrets, e.g. /etc/temporal-certs/...) OR inline PEM content
+        // (consolidated app-secrets bundle mode, where the PEM travels as the
+        // env value itself). Backward compatible: path behavior is unchanged.
+        const loadTlsMaterial = (value) => {
+          if (!value) return null;
+          const trimmed = String(value).trim();
+          if (trimmed.startsWith('-----BEGIN')) return Buffer.from(trimmed);
+          if (fs.existsSync(trimmed)) return fs.readFileSync(trimmed);
+          logger.warn(`Temporal TLS material not found at path: ${trimmed.slice(0, 40)}...`);
+          return null;
+        };
 
-        if (caPath && fs.existsSync(caPath)) {
-          tlsConfig.serverRootCACertificate = fs.readFileSync(caPath);
-          logger.info('Loaded Temporal CA certificate from volume mount');
+        const caCert = loadTlsMaterial(process.env.TEMPORAL_TLS_CA);
+        if (caCert) {
+          tlsConfig.serverRootCACertificate = caCert;
+          logger.info('Loaded Temporal CA certificate');
         }
 
-        if (certPath && keyPath && fs.existsSync(certPath) && fs.existsSync(keyPath)) {
+        const clientCert = loadTlsMaterial(process.env.TEMPORAL_TLS_CERT);
+        const clientKey = loadTlsMaterial(process.env.TEMPORAL_TLS_KEY);
+        if (clientCert && clientKey) {
           tlsConfig.clientCertPair = {
-            crt: fs.readFileSync(certPath),
-            key: fs.readFileSync(keyPath),
+            crt: clientCert,
+            key: clientKey,
           };
           logger.info('Loaded Temporal client cert/key pair for mTLS');
         }
