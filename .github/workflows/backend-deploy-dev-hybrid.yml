@@ -268,7 +268,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for secret in "${CONSOLIDATED_SECRET_NAME}" "temporal-mtls-ca-dev" "temporal-mtls-client-cert-dev" "temporal-mtls-client-key-dev"; do
+          # Single-secret mode: only the consolidated bundle is needed.
+          # Temporal mTLS certs travel inside app-secrets-dev as inline PEM
+          # (TEMPORAL_TLS_CA/CERT/KEY); the individual temporal-mtls-* secrets
+          # are no longer mounted or referenced.
+          for secret in "${CONSOLIDATED_SECRET_NAME}"; do
             gcloud secrets add-iam-policy-binding "$secret" \
               --member="serviceAccount:${CLOUD_RUN_SERVICE_ACCOUNT}" \
               --role="roles/secretmanager.secretAccessor" \
@@ -283,6 +287,13 @@ jobs:
           
           # This service remains publicly reachable for mobile clients.
           # Firebase/AuthZ is enforced in application middleware, not Cloud Run IAM.
+          #
+          # Temporal mTLS now comes from the consolidated app-secrets-dev
+          # bundle: TEMPORAL_TLS_CA/CERT/KEY carry inline PEM contents and
+          # TemporalManager accepts inline PEM or file paths, so the volume
+          # mounts and TEMPORAL_TLS_* env overrides are gone.
+          # TEMPORAL_TLS_SERVER_NAME is not in the bundle; TemporalManager
+          # defaults it to the same host (temporal.bishalbudhathoki.com).
           gcloud run deploy ${{ env.SERVICE_NAME }} \
             --image "$IMAGE_URI" \
             --region ${{ env.REGION }} \
@@ -300,13 +311,6 @@ jobs:
             --set-env-vars "NODE_ENV=development,APP_CHECK_ENFORCEMENT=true,ENABLE_REDIS_IN_CLOUDRUN=true" \
             --set-env-vars "GCP_PROJECT_ID=${{ env.GCP_PROJECT_ID }},REGION=${{ env.REGION }},VOICE_AGENT_MODEL=gemini-2.5-flash" \
             --set-env-vars "CONSOLIDATED_SECRET_NAME=${{ env.CONSOLIDATED_SECRET_NAME }}" \
-            --set-env-vars "TEMPORAL_ADDRESS=temporal-direct.bishalbudhathoki.com:7236" \
-            --set-env-vars "TEMPORAL_TLS=true" \
-            --set-env-vars "TEMPORAL_TLS_SERVER_NAME=temporal.bishalbudhathoki.com" \
-            --set-env-vars "TEMPORAL_TLS_CA=/etc/temporal-certs/ca/ca.crt" \
-            --set-env-vars "TEMPORAL_TLS_CERT=/etc/temporal-certs/client/client.crt" \
-            --set-env-vars "TEMPORAL_TLS_KEY=/etc/temporal-certs/key/client.key" \
-            --set-secrets "/etc/temporal-certs/ca/ca.crt=temporal-mtls-ca-dev:latest,/etc/temporal-certs/client/client.crt=temporal-mtls-client-cert-dev:latest,/etc/temporal-certs/key/client.key=temporal-mtls-client-key-dev:latest" \
             --tag "$PREVIEW_TAG" \
             --no-traffic \
             --quiet
