@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const clientPortalController = require('../controllers/clientPortalController');
+const priceChangeConsentController = require('../controllers/priceChangeConsentController');
 const { authenticateUser } = require('../middleware/auth');
 
 router.use(authenticateUser);
@@ -46,5 +47,14 @@ router.get('/feedback-feed', clientPortalController.getFeedbackFeed);
 
 // Get service history
 router.get('/service-history/:clientId', clientPortalController.getServiceHistory);
+
+// Price-change consents (NDIA participant agreement). Participant identity
+// is resolved from the authenticated account's own client profile inside the
+// controller/service, so a client can only ever see/answer their own.
+router.get('/price-changes', priceChangeConsentController.myPriceChanges);
+router.post(
+  '/price-changes/:campaignId/respond',
+  priceChangeConsentController.respondMyPriceChange
+);
 
 module.exports = router;
