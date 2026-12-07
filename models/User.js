@@ -134,6 +134,11 @@ const userSchema = new mongoose.Schema({
     // effectiveFrom <= service date wins over the shared rate table.
     rateOverrides: [{
       effectiveFrom: Date,
+      // Provenance for org-admin payroll adjustments (PayrollAdjustment model):
+      // lets the admin audit UI explain WHERE an override came from and lets
+      // revert/remove target the exact entries an adjustment created.
+      note: String,
+      adjustmentId: String,
       rates: {
         baseRate: Number,
         saturdayRate: Number,

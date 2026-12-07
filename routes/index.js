@@ -79,6 +79,7 @@ const smartExpenseRoutes = require('./smartExpenseRoutes'); // Smart expenses (P
 const offlineSyncRoutes = require('./offlineSyncRoutes'); // Offline sync (Phase 3)
 const clientPortalEnhancedRoutes = require('./clientPortalRoutes'); // Client portal (Phase 4)
 const advancedPayrollRoutes = require('./advancedPayrollRoutes'); // Advanced payroll (Phase 4)
+const payrollAdjustmentRoutes = require('./payrollAdjustmentRoutes'); // Org-scoped pay adjustments + cost-model benchmarks (audit-trailed)
 const communicationHubRoutes = require('./communicationHubRoutes'); // Communication hub (Phase 4)
 const realtimePortalRoutes = require('./realtimePortalRoutes'); // Realtime portal (Phase 7)
 const firebaseAuthRoutes = require('./firebaseAuth'); // Firebase authentication
@@ -170,6 +171,7 @@ router.use('/expenses', smartExpenseRoutes); // Smart expenses API (Phase 3)
 router.use('/offline', offlineSyncRoutes); // Offline sync API (Phase 3)
 router.use('/client-portal-enhanced', clientPortalEnhancedRoutes); // Client portal API (Phase 4)
 router.use('/payroll-advanced', advancedPayrollRoutes); // Advanced payroll API (Phase 4)
+router.use('/payroll-adjustments', payrollAdjustmentRoutes); // Org-scoped bulk pay adjustments + NDIA cost-model benchmarks
 router.use('/communication-hub', communicationHubRoutes); // Communication hub API (Phase 4)
 router.use('/realtime-portal', realtimePortalRoutes); // Realtime portal API (Phase 7)
 router.use('/firebase-auth', firebaseAuthRoutes); // Firebase authentication API
