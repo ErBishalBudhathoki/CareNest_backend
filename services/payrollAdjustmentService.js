@@ -27,6 +27,13 @@ const { createLogger } = require('../utils/logger');
 
 const logger = createLogger('PayrollAdjustmentService');
 
+// Users store firstName/lastName; some mocks/legacy docs carry a flat `name`.
+// Both shapes must surface as the employee's display name in audits/benchmarks.
+const displayName = (u) =>
+  u.name ||
+  [u.firstName, u.lastName].filter(Boolean).join(' ').trim() ||
+  null;
+
 const RATE_FIELDS = [
   'baseRate',
   'saturdayRate',
@@ -101,7 +108,7 @@ function payPointOf(user) {
  */
 async function resolveScopeEmployees(organizationId, scope = { mode: 'all' }) {
   const users = await User.find({ organizationId })
-    .select('name email payRate rates award classificationLevel payPoint employmentType')
+    .select('firstName lastName email payRate rates award classificationLevel payPoint employmentType')
     .lean();
   let scoped = users.filter(employeeHasPayrollData);
   if (scope.mode === 'selected') {
@@ -127,7 +134,7 @@ async function preview(organizationId, { percentRaise, scope } = {}) {
     const base = resolveCurrentBaseRate(u);
     return {
       employeeId: String(u._id),
-      employeeName: u.name || null,
+      employeeName: displayName(u),
       employeeEmail: u.email || null,
       payPoint: payPointOf(u),
       currentBaseRate: base,
@@ -241,7 +248,7 @@ async function apply(organizationId, adjustmentId, actor) {
       if (base == null) {
         affected.push({
           employeeId,
-          employeeName: u.name || null,
+          employeeName: displayName(u),
           employeeEmail: u.email || null,
           payPoint: payPointOf(u),
           status: 'skipped',
@@ -287,7 +294,7 @@ async function apply(organizationId, adjustmentId, actor) {
 
       affected.push({
         employeeId,
-        employeeName: user.name || null,
+        employeeName: displayName(user),
         employeeEmail: user.email || null,
         payPoint: payPointOf(user),
         status: 'applied',
@@ -432,5 +439,6 @@ module.exports = {
   resolveCurrentBaseRate,
   resolveScopeEmployees,
   employeeHasPayrollData,
+  displayName,
   round2,
 };

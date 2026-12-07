@@ -34,12 +34,35 @@ function isAdmin(caller = {}) {
   );
 }
 
-function actorFrom(req) {
+// req.user carries no name fields (the auth middleware projects a minimal
+// object), so resolve the display name once from the DB — these are
+// low-frequency admin writes, so the extra query is negligible. Audit must
+// never fail because of a name lookup, hence the try/catch.
+async function actorFrom(req) {
   const u = req.user || {};
+  const userId = u.userId || u._id;
+  let name = u.name || u.displayName || null;
+  if (!name && userId) {
+    try {
+      const doc = await require('../models/User')
+        .findById(userId)
+        .select('firstName lastName name displayName')
+        .lean();
+      if (doc) {
+        name =
+          doc.name ||
+          doc.displayName ||
+          [doc.firstName, doc.lastName].filter(Boolean).join(' ').trim() ||
+          null;
+      }
+    } catch {
+      // leave name null
+    }
+  }
   return {
-    userId: String(u.userId || u._id || ''),
+    userId: String(userId || ''),
     email: u.email || null,
-    name: u.name || u.displayName || null,
+    name,
   };
 }
 
@@ -114,7 +137,7 @@ class PayrollAdjustmentController {
       const adjustment = await payrollAdjustmentService.create(
         organizationId,
         req.body || {},
-        actorFrom(req)
+        await actorFrom(req)
       );
       res.status(201).json({ success: true, data: adjustment });
     } catch (e) {
@@ -131,7 +154,7 @@ class PayrollAdjustmentController {
       const result = await payrollAdjustmentService.apply(
         organizationId,
         req.params.id,
-        actorFrom(req)
+        await actorFrom(req)
       );
       res.json({
         success: true,
@@ -168,7 +191,7 @@ class PayrollAdjustmentController {
       const adjustment = await payrollAdjustmentService.revert(
         organizationId,
         req.params.id,
-        actorFrom(req),
+        await actorFrom(req),
         (req.body || {}).reason
       );
       res.json({ success: true, data: adjustment });

@@ -17,6 +17,7 @@ const { resolveCostModel, resolveDswBucket } = require('../config/ndisCostModel'
 const {
   resolveCurrentBaseRate,
   employeeHasPayrollData,
+  displayName,
   round2,
 } = require('./payrollAdjustmentService');
 const { createLogger } = require('../utils/logger');
@@ -82,7 +83,7 @@ async function benchmarkEmployee(user, opts = {}) {
   const headroom = cap != null && cost != null ? round2(cap - cost) : null;
   return {
     employeeId: String(user._id),
-    employeeName: user.name || null,
+    employeeName: displayName(user),
     payPoint: payPoint || null,
     employmentType:
       (user.award && user.award.employmentType) || user.employmentType || null,
@@ -111,7 +112,7 @@ async function benchmarkEmployee(user, opts = {}) {
 /** Org-wide benchmark summary for the admin dashboard. */
 async function orgBenchmarkSummary(organizationId, opts = {}) {
   const users = await User.find({ organizationId })
-    .select('name email payRate rates award classificationLevel payPoint employmentType')
+    .select('firstName lastName email payRate rates award classificationLevel payPoint employmentType')
     .lean();
   const workforce = users.filter(employeeHasPayrollData);
 
