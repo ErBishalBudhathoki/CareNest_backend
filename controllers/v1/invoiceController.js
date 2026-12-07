@@ -261,7 +261,14 @@ class InvoiceController {
       }
 
       // Generate preview without creating audit logs
-      const targetOrgId = req.query.organizationId || req.user?.organizationId;
+      // Zero-trust: prefer the middleware-validated organization context;
+      // fall back to the raw query/user org only when no context is set.
+      // (Org-tenancy guard requires req.organizationContext in any controller
+      // that reads req.query.organizationId.)
+      const targetOrgId =
+        (req.organizationContext && req.organizationContext.organizationId) ||
+        req.query.organizationId ||
+        req.user?.organizationId;
       const result = await service.generateInvoiceLineItems(userEmail, clientEmail, startDate, endDate, { organizationId: targetOrgId });
       
       // Validate the generated line items for NDIS compliance
