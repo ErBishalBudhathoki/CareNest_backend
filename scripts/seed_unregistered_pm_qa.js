@@ -5,10 +5,10 @@
  * registration pricing policy (blocked categories + clamped modifier quotes)
  * can be exercised end-to-end on device.
  *
- * Mailboxes are real, programmatically-readable temp inboxes (mail.tm) so
- * verification emails can be followed properly — nothing is bypassed:
- * Firebase accounts are created with emailVerified=false and must go through
- * the real verification flow (OTP / verification link).
+ * Mailboxes use mailinator.com addresses. Firebase blocks verification
+ * links for disposable domains, so (user-sanctioned) the seed marks the
+ * QA accounts emailVerified=true at creation — these addresses never
+ * receive mail.
  *
  * Usage: node scripts/seed_unregistered_pm_qa.js
  * Credentials land in screenshots/qa-unregistered-credentials.txt (gitignored).
@@ -147,7 +147,7 @@ async function main() {
   }
   console.log('org + users + clients ready; orgId=', orgId);
 
-  // ---- 4. assignments: one modifier item + one blocked item per pair ----
+  // ---- 4. assignments with a real schedule array (matches app matching) ----
   const pickItem = async (cat) => {
     const doc = await SupportItem.findOne({
       supportCategoryNumberPACE: cat,
@@ -161,23 +161,51 @@ async function main() {
   const sil = await pickItem('8');
   if (!dailyLiving || !sil) throw new Error('catalog missing needed categories');
 
+  const richItem = (doc) => ({
+    itemNumber: doc.supportItemNumber,
+    itemName: doc.supportItemName,
+    supportCategoryNumber: doc.supportCategoryNumberPACE,
+    supportCategoryName: doc.supportCategoryNamePACE,
+    registrationGroupNumber: doc.registrationGroupNumber ?? null,
+    registrationGroupName: doc.registrationGroupName ?? '',
+    unit: doc.unit || 'H',
+    type: 'Priced Supports',
+    isQuotable: false,
+    startDate: doc.startDate || null,
+    endDate: doc.endDate || null,
+    supportPurposeId: 1,
+    generalCategory: doc.generalCategory || 'Core Supports',
+  });
+
+  // cleanup: replace the flat-schema assignments/worked time from earlier runs
+  await ClientAssignment.deleteMany({ organizationId: orgId });
+  await WorkedTime.deleteMany({ organizationId: orgId });
+
+  const daysAgo = (n) => {
+    const d = new Date(Date.now() - n * 24 * 3600 * 1000);
+    return d.toISOString().slice(0, 10);
+  };
+  const SLOTS = [
+    { n: 3, startTime: '9:00 AM', endTime: '5:00 PM' },
+    { n: 10, startTime: '9:00 AM', endTime: '5:00 PM' },
+    { n: 17, startTime: '9:00 AM', endTime: '5:00 PM' },
+  ];
+
   const pairs = [
     { emp: mailboxes['qa.pm.emp1'].address, client: clients[0] },
     { emp: mailboxes['qa.pm.emp2'].address, client: clients[1] },
   ];
   for (const pair of pairs) {
     for (const item of [dailyLiving, sil]) {
-      const exists = await ClientAssignment.findOne({
-        userEmail: pair.emp,
-        clientEmail: pair.client.clientEmail,
-        assignedNdisItemNumber: item.supportItemNumber,
-      });
-      if (exists) continue;
       await ClientAssignment.create({
-        date: new Date(),
-        startTime: '09:00',
-        endTime: '17:00',
-        ndisItem: { number: item.supportItemNumber, name: item.supportItemName },
+        schedule: SLOTS.map((slot) => ({
+          date: daysAgo(slot.n),
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          break: 'No',
+          highIntensity: false,
+          ndisItem: richItem(item),
+        })),
         userEmail: pair.emp,
         clientEmail: pair.client.clientEmail,
         clientId: pair.client._id,
@@ -187,41 +215,45 @@ async function main() {
       });
     }
   }
-  console.log('assignments created');
+  console.log('assignments created (schedule-shaped)');
 
-  // ---- 5. worked time over the last three weeks ----
-  const daysAgo = (n) => {
-    const d = new Date(Date.now() - n * 24 * 3600 * 1000);
-    return d.toISOString().slice(0, 10);
-  };
+  // ---- 5. worked time matched to schedule entries via shiftKey ----
   for (const pair of pairs) {
-    for (const n of [3, 10, 17]) {
-      const date = daysAgo(n);
-      const exists = await WorkedTime.findOne({
-        userEmail: pair.emp,
-        clientEmail: pair.client.clientEmail,
-        workDate: date,
-      });
-      if (exists) continue;
-      await WorkedTime.create({
-        userEmail: pair.emp,
-        clientEmail: pair.client.clientEmail,
-        assignedClientId: pair.client._id,
-        organizationId: orgId,
-        workDate: date,
-        shiftDate: date,
-        date,
-        timeWorked: '09:00',
-        totalHours: 6,
-        providerType: 'standard',
-        state: 'NSW',
-        postcode: '2000',
-        serviceLocationPostcode: '2000',
-        isActive: true,
-      });
+    const assignments = await ClientAssignment.find({
+      userEmail: pair.emp,
+      clientEmail: pair.client.clientEmail,
+      organizationId: orgId,
+    });
+    for (const assignment of assignments) {
+      for (let idx = 0; idx < assignment.schedule.length; idx += 1) {
+        const slot = assignment.schedule[idx];
+        const date = slot.date;
+        await WorkedTime.create({
+          userEmail: pair.emp,
+          clientEmail: pair.client.clientEmail,
+          assignedClientId: assignment._id,
+          organizationId: orgId,
+          workDate: date,
+          shiftDate: date,
+          date,
+          shiftStartTime: slot.startTime,
+          shiftEndTime: slot.endTime,
+          shiftBreak: 'No',
+          shiftIndex: idx,
+          shiftKey: `${date}_${slot.startTime}`,
+          ndisItem: assignment.schedule[idx].ndisItem,
+          timeWorked: '08:00:00',
+          totalHours: 8,
+          providerType: 'standard',
+          state: 'NSW',
+          postcode: '2000',
+          serviceLocationPostcode: '2000',
+          isActive: true,
+        });
+      }
     }
   }
-  console.log('worked time created');
+  console.log('worked time created (shiftKey-matched)');
 
   // ---- 6. credentials file (gitignored folder) ----
   const credPath = path.join(__dirname, '../../screenshots/qa-unregistered-credentials.txt');
