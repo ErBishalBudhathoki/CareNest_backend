@@ -204,6 +204,89 @@ describe('validateLine', () => {
   });
 });
 
+describe('applyToLookupResult (pricing lookup chokepoint)', () => {
+  const baseResult = () => ({ price: 73.58, priceCap: 73.58, source: 'ndis' });
+
+  test('registered orgs get the result unchanged', async () => {
+    mockOrg(true);
+    const result = baseResult();
+    const out = await service.applyToLookupResult({
+      organizationId: 'org1',
+      supportItemNumber: 'X',
+      result,
+    });
+    expect(out.price).toBe(73.58);
+    expect(out.registrationAdjustment).toBeUndefined();
+  });
+
+  test('unregistered modifier quote is clamped below the cap', async () => {
+    // The policy is effective 2027-01-01; simulate a quote date inside it.
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2027-06-01T00:00:00Z'));
+    try {
+      mockOrg(false);
+      mockItem('4');
+      const out = await service.applyToLookupResult({
+        organizationId: 'org1',
+        supportItemNumber: 'X',
+        result: baseResult(),
+      });
+      expect(out.price).toBe(58.86);
+      expect(out.registrationAdjustment).toMatchObject({
+        key: 'participation',
+        cap: 73.58,
+        threshold: 58.86,
+        adjustedFrom: 73.58,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('unregistered blocked quote is flagged, not clamped', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2027-06-01T00:00:00Z'));
+    try {
+      mockOrg(false);
+      mockItem('12');
+      const out = await service.applyToLookupResult({
+        organizationId: 'org1',
+        supportItemNumber: 'X',
+        result: baseResult(),
+      });
+      expect(out.registrationBlocked).toMatchObject({ key: 'therapy_nursing' });
+      expect(out.price).toBe(73.58);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('quotes before the effective date are never clamped', async () => {
+    mockOrg(false);
+    mockItem('4');
+    const out = await service.applyToLookupResult({
+      organizationId: 'org1',
+      supportItemNumber: 'X',
+      result: baseResult(),
+    });
+    expect(out.price).toBe(73.58);
+    expect(out.registrationAdjustment).toBeUndefined();
+  });
+
+  test('lookup before the effective date is unchanged', async () => {
+    mockOrg(false);
+    mockItem('4');
+    // resolveItemRule uses new Date() internally; simulate pre-2027 by
+    // asserting via the rule resolver boundary instead of time travel:
+    const rule = service.resolveItemRule({
+      isRegistered: false,
+      supportItem: { supportCategoryNumberPACE: '4' },
+      serviceDate: new Date('2026-06-01'),
+    });
+    expect(rule.applies).toBe(false);
+  });
+});
+
 describe('applyRuleToLine', () => {
   const status = { organizationId: 'org1', isRegistered: false };
 

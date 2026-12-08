@@ -1,4 +1,5 @@
 const pricingService = require('../services/pricingService');
+const ndisRegistrationPricingService = require('../services/ndisRegistrationPricingService');
 const logger = require('../config/logger');
 const catchAsync = require('../utils/catchAsync');
 
@@ -290,9 +291,17 @@ class PricingController {
       });
     }
 
+    // Registration-aware adjustment (unregistered providers may not charge
+    // the cap; blocked categories flagged for the UI override). Fail-safe.
+    const adjusted = await ndisRegistrationPricingService.applyToLookupResult({
+      organizationId,
+      supportItemNumber,
+      result,
+    });
+
     res.status(200).json({
       statusCode: 200,
-      data: result
+      data: adjusted
     });
   });
 
@@ -311,6 +320,26 @@ class PricingController {
     }
 
     const result = await pricingService.getBulkPricingLookup(organizationId, supportItemNumbers, clientId);
+
+    // Registration-aware adjustment per quoted item (fail-safe per entry).
+    const data = result.data;
+    if (Array.isArray(data)) {
+      for (const entry of data) {
+        await ndisRegistrationPricingService.applyToLookupResult({
+          organizationId,
+          supportItemNumber: entry?.supportItemNumber || entry?.ndisItemNumber,
+          result: entry,
+        });
+      }
+    } else if (data && typeof data === 'object') {
+      for (const [key, entry] of Object.entries(data)) {
+        await ndisRegistrationPricingService.applyToLookupResult({
+          organizationId,
+          supportItemNumber: entry?.supportItemNumber || key,
+          result: entry,
+        });
+      }
+    }
 
     res.status(200).json({
       statusCode: 200,

@@ -232,6 +232,64 @@ function applyRuleToLine(item, { status, supportItem, serviceDate, allowBlockedI
   return { include: true, rule };
 }
 
+/**
+ * Apply registration rules to a pricing-lookup result (the shape
+ * pricingService.getPricingLookup / getBulkPricingLookup return).
+ *
+ * Unregistered orgs get modifier-category quotes clamped to the threshold
+ * (they may not charge the cap) and blocked-category quotes flagged so the
+ * UI can warn + offer the override. Fail-safe: a registration-resolution
+ * error must never break a pricing lookup, so it returns the result
+ * unchanged.
+ */
+async function applyToLookupResult({
+  organizationId,
+  supportItemNumber,
+  result,
+}) {
+  if (!result || typeof result !== 'object') return result;
+  try {
+    const status = await getRegistrationStatus(organizationId);
+    if (status.isRegistered) return result;
+    const item = await SupportItem.findOne({ supportItemNumber })
+      .sort({ startDate: -1 })
+      .lean();
+    if (!item) return result;
+    const rule = resolveItemRule({
+      isRegistered: false,
+      supportItem: item,
+      serviceDate: new Date(),
+    });
+    if (!rule.applies) return result;
+    if (rule.kind === 'blocked') {
+      result.registrationBlocked = { key: rule.key, category: rule.category };
+      return result;
+    }
+    const cap = capOf(item);
+    const threshold = thresholdFor({ rule, cap });
+    if (threshold == null) return result;
+    const proposed = Number(result.price);
+    result.registrationAdjustment = {
+      key: rule.key,
+      pct: rule.pct,
+      factor: rule.factor,
+      cap,
+      threshold,
+      adjustedFrom: Number.isFinite(proposed) ? proposed : null,
+    };
+    if (Number.isFinite(proposed) && proposed > threshold) {
+      result.price = threshold;
+    }
+    return result;
+  } catch (error) {
+    logger.warn('Registration lookup adjustment skipped', {
+      supportItemNumber,
+      error: error.message,
+    });
+    return result;
+  }
+}
+
 module.exports = {
   getRegistrationStatus,
   resolveItemRule,
@@ -240,6 +298,7 @@ module.exports = {
   categoryNumberOf,
   validateLine,
   applyRuleToLine,
+  applyToLookupResult,
   // exported for tests
   round2,
 };
