@@ -61,7 +61,7 @@ class SILQuoteService {
       }
     }
 
-    const lines = await this._priceLines(data.lines || []);
+    const lines = await this._priceLines(data.lines || [], organizationId);
     this._assertNdiaManagedCaps(data.fundingType || 'plan_managed', lines);
     const totals = this._totals(lines);
 
@@ -93,7 +93,7 @@ class SILQuoteService {
     if (!quote) return null;
 
     if (Array.isArray(data.lines)) {
-      quote.lines = await this._priceLines(data.lines);
+      quote.lines = await this._priceLines(data.lines, organizationId);
       this._assertNdiaManagedCaps(
         data.fundingType || quote.fundingType,
         quote.lines,
@@ -324,7 +324,7 @@ class SILQuoteService {
     throw err;
   }
 
-  async _priceLines(lines) {
+  async _priceLines(lines, organizationId = null) {
     const priced = [];
     for (const line of lines) {
       const hours = Number(line.hoursPerWeek) || 0;
@@ -347,6 +347,7 @@ class SILQuoteService {
           line.state || 'NSW',
           line.providerType || 'standard',
           line.serviceDate || new Date(),
+          { organizationId },
         );
         validation = {
           passed: result.isValid !== false,

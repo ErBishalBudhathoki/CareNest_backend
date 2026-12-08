@@ -175,6 +175,7 @@ class ProviderTravelService {
           state,
           'standard',
           serviceDate,
+          { organizationId },
         );
         const cap = Number(validation?.priceCap);
         if (Number.isFinite(cap) && cap > 0) return round2(cap);

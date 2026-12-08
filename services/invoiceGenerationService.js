@@ -2008,7 +2008,7 @@ class InvoiceGenerationService {
   /**
    * Validate line item pricing using the dedicated price validation service
    */
-  async validateLineItemPricing(lineItems, defaultState = 'NSW', defaultProviderType = 'standard') {
+  async validateLineItemPricing(lineItems, defaultState = 'NSW', defaultProviderType = 'standard', organizationId = null) {
     try {
       // Transform line items for price validation
       const validationRequests = lineItems.map((item, index) => ({
@@ -2021,7 +2021,8 @@ class InvoiceGenerationService {
         quantity: item.quantity || 1,
         description: item.description || item.itemName,
         servicePostcode: item.serviceLocationPostcode || item.servicePostcode || null,
-        region: item.region ?? item.pricingMetadata?.region ?? null
+        region: item.region ?? item.pricingMetadata?.region ?? null,
+        organizationId: item.organizationId || organizationId
       }));
 
       // Use the price validation service directly

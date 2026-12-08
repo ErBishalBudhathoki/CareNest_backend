@@ -10,6 +10,7 @@ require('dotenv').config({ path: path.join(__dirname, '.env') });
 const { mmmService } = require('./mmmService');
 const SupportItem = require('../models/SupportItem');
 const ndisCatalogSyncService = require('./ndisCatalogSyncService');
+const ndisRegistrationPricingService = require('./ndisRegistrationPricingService');
 
 /**
  * Validation result structure
@@ -218,6 +219,65 @@ class PriceValidationService {
         : mmmService.applyMultiplierToCap(basePriceCap, mmmRating);
       const priceCap = adjustedCap ?? basePriceCap;
 
+      // Registration-aware check (unregistered providers, from 2027-01-01):
+      // modifier categories may not charge above cap × factor; blocked
+      // categories may not be charged at all (the include-anyway override
+      // lives at invoice generation, not here). Opt-in via
+      // options.organizationId so callers without org context keep today's
+      // behaviour; fail-safe — a resolution error never breaks validation.
+      if (options?.organizationId) {
+        try {
+          const reg = await ndisRegistrationPricingService.getRegistrationStatus(
+            options.organizationId
+          );
+          if (!reg.isRegistered) {
+            const rule = ndisRegistrationPricingService.resolveItemRule({
+              isRegistered: false,
+              supportItem,
+              serviceDate,
+            });
+            if (rule.applies && rule.kind === 'blocked') {
+              return {
+                isValid: false,
+                status: 'blocked_for_unregistered',
+                priceCap,
+                proposedPrice,
+                message: `Category ${rule.category} (${rule.key}) cannot be charged by an unregistered provider`,
+                supportItem,
+                validationDetails: {
+                  registration: { key: rule.key, category: rule.category },
+                },
+              };
+            }
+            if (rule.applies && rule.kind === 'modifier') {
+              const threshold = ndisRegistrationPricingService.thresholdFor({
+                rule,
+                cap: priceCap,
+              });
+              if (threshold != null && proposedPrice > threshold) {
+                return {
+                  isValid: false,
+                  status: 'exceeds_unregistered_threshold',
+                  priceCap,
+                  threshold,
+                  proposedPrice,
+                  message: `Unregistered providers may charge at most $${threshold.toFixed(2)} for this item (${rule.pct}% below the cap of $${priceCap.toFixed(2)})`,
+                  supportItem,
+                  validationDetails: {
+                    registration: { key: rule.key, threshold },
+                  },
+                };
+              }
+            }
+          }
+        } catch (e) {
+          logger.warn('Registration price validation skipped', {
+            supportItemNumber,
+            error: e.message,
+          });
+        }
+      }
+
       // Validate price against cap
       const isValid = proposedPrice <= priceCap;
       const status = isValid ? 'valid' : 'exceeds_cap';
@@ -277,7 +337,8 @@ class PriceValidationService {
         validation.serviceDate,
         {
           servicePostcode: validation.servicePostcode,
-          region: validation.region
+          region: validation.region,
+          organizationId: validation.organizationId,
         }
       );
       results.push({

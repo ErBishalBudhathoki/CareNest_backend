@@ -380,7 +380,7 @@ class NDISClaimService {
       return { ...line, claimReference: ref };
     });
 
-    const validation = await this.validateLines(lines, { registrationNumber, abn });
+    const validation = await this.validateLines(lines, { registrationNumber, abn, organizationId });
 
     if (validation.errors.length > 0 && !opts.allowInvalid) {
       const err = new Error('Claim batch failed pre-export validation.');
@@ -473,7 +473,7 @@ class NDISClaimService {
    * Pre-export validation gate (mirrors the portal's reject reasons).
    * @returns {{ errors: Array, warnings: Array }}
    */
-  async validateLines(lines, { registrationNumber, abn } = {}) {
+  async validateLines(lines, { registrationNumber, abn, organizationId } = {}) {
     const errors = [];
     const warnings = [];
 
@@ -581,6 +581,10 @@ class NDISClaimService {
           const result = await priceValidationService.validatePrice(
             line.supportNumber,
             line.unitPrice,
+            'NSW',
+            'standard',
+            new Date(),
+            { organizationId },
           );
           if (result && result.status === 'invalid_item') {
             errors.push({
@@ -808,6 +812,7 @@ class NDISClaimService {
     const validation = await this.validateLines(lines, {
       registrationNumber: original.registrationNumber,
       abn: original.abn,
+      organizationId,
     });
     if (validation.errors.length > 0) {
       const err = new Error('Rejected-line resubmission failed pre-export validation.');

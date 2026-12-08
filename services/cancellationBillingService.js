@@ -135,6 +135,7 @@ class CancellationBillingService {
           client.clientState || 'NSW',
           'standard',
           shiftStart,
+          { organizationId },
         );
         unitPrice = Number(validation?.priceCap);
       } catch (_) {

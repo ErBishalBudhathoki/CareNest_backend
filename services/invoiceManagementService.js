@@ -741,6 +741,7 @@ class InvoiceManagementService {
                 client?.clientState || 'NSW',
                 item.providerType || 'standard',
                 item.serviceDate || item.date || serviceStart,
+                { organizationId: invoiceData.organizationId },
               );
               if (result.isValid === false && result.status === 'exceeds_cap') {
                 violations.push({

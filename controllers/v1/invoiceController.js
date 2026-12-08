@@ -934,7 +934,11 @@ class InvoiceController {
       const priceValidationResult = await service.validateLineItemPricing(
         lineItems,
         state,
-        providerType
+        providerType,
+        (req.organizationContext && req.organizationContext.organizationId) ||
+          req.body.organizationId ||
+          (lineItems[0] && lineItems[0].organizationId) ||
+          null
       );
 
       // Create audit log for real-time validation
