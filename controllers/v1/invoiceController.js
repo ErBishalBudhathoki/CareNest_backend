@@ -114,10 +114,18 @@ class InvoiceController {
       // Create audit log for invoice generation
       await auditService.createAuditLog({
         entityType: auditService.AUDIT_ENTITIES.INVOICE,
-        entityId: result.metadata.assignmentId,
+        entityId:
+          result.metadata.assignmentId ||
+          result.metadata.clientId ||
+          'no-assignment',
         action: auditService.AUDIT_ACTIONS.CREATE,
         userEmail: userEmail,
-        organizationId: result.lineItems[0]?.organizationId,
+        // Zero line items (no matched worked time) leaves lineItems empty;
+        // fall back so the audit never 500s the whole generation.
+        organizationId:
+          result.lineItems[0]?.organizationId ||
+          result.metadata.organizationId ||
+          targetOrgId,
         metadata: {
           clientEmail,
           startDate,
@@ -850,7 +858,11 @@ class InvoiceController {
         entityId: 'validation_request',
         action: 'validate_line_items',
         userEmail: req.body.userEmail || 'system',
-        organizationId: lineItems[0]?.organizationId,
+        organizationId:
+          lineItems[0]?.organizationId ||
+          req.body.organizationId ||
+          (req.organizationContext && req.organizationContext.organizationId) ||
+          'unknown',
         metadata: {
           itemCount: lineItems.length,
           validItems: validation.validItems,
@@ -947,7 +959,11 @@ class InvoiceController {
         entityId: 'realtime_validation',
         action: 'validate_pricing_realtime',
         userEmail: req.body.userEmail || 'system',
-        organizationId: lineItems[0]?.organizationId,
+        organizationId:
+          lineItems[0]?.organizationId ||
+          (req.organizationContext && req.organizationContext.organizationId) ||
+          req.body.organizationId ||
+          'unknown',
         metadata: {
           itemCount: lineItems.length,
           validItems: priceValidationResult.summary.validItems,

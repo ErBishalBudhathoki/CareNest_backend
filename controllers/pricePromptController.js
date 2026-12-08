@@ -339,7 +339,10 @@ class PricePromptController {
         entityId: result.metadata.assignmentId || 'unknown',
         action: 'CREATE',
         userEmail: userEmail,
-        organizationId: result.lineItems[0]?.organizationId,
+        organizationId:
+          result.lineItems[0]?.organizationId ||
+          result.metadata.organizationId ||
+          targetOrgId,
         metadata: {
           subAction: 'generate_with_prompts',
           clientEmail,
