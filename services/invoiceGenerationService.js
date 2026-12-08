@@ -247,8 +247,17 @@ class InvoiceGenerationService {
       }
       
       // Apply pre-configured pricing if enabled
+      let registrationExcluded = [];
       if (usePreConfiguredPricing) {
-        await this.applyPreConfiguredPricing(lineItems, organizationId || assignment.organizationId, client._id, startDate, options);
+        registrationExcluded = (
+          await this.applyPreConfiguredPricing(
+            lineItems,
+            organizationId || assignment.organizationId,
+            client._id,
+            startDate,
+            options
+          )
+        ).excluded;
       }
       
       // Filter out items with missing prices if skipPricePrompts is true
@@ -268,6 +277,10 @@ class InvoiceGenerationService {
         success: true,
         lineItems: validLineItems,
         validation,
+        // Items an unregistered provider may not invoice without an explicit
+        // override (blocked categories). The UI surfaces these as warnings
+        // with an "include anyway" opt-in.
+        registrationExcluded,
         metadata: {
           assignmentId: assignment ? assignment._id : null,
           clientId: client._id,
