@@ -185,21 +185,27 @@ async function main() {
     const d = new Date(Date.now() - n * 24 * 3600 * 1000);
     return d.toISOString().slice(0, 10);
   };
+  // Shift dates deliberately AFTER the 2027-01-01 policy effective date so
+  // the unregistered-provider rules (blocked categories + modifier clamps)
+  // apply to this QA org while the policy is still future-dated.
   const SLOTS = [
-    { n: 3, startTime: '9:00 AM', endTime: '5:00 PM' },
-    { n: 10, startTime: '9:00 AM', endTime: '5:00 PM' },
-    { n: 17, startTime: '9:00 AM', endTime: '5:00 PM' },
+    { date: '2027-01-05', startTime: '9:00 AM', endTime: '5:00 PM' },
+    { date: '2027-01-12', startTime: '9:00 AM', endTime: '5:00 PM' },
+    { date: '2027-01-19', startTime: '9:00 AM', endTime: '5:00 PM' },
   ];
 
   const pairs = [
-    { emp: mailboxes['qa.pm.emp1'].address, client: clients[0] },
-    { emp: mailboxes['qa.pm.emp2'].address, client: clients[1] },
+    // one assignment per pair: the server's extractLineItemsFromAssignment
+    // bills every worked time against the single assignment found for the
+    // employee-client pair, so clamped and blocked cases need separate pairs
+    { emp: mailboxes['qa.pm.emp1'].address, client: clients[0], items: [dailyLiving] },
+    { emp: mailboxes['qa.pm.emp2'].address, client: clients[1], items: [sil] },
   ];
   for (const pair of pairs) {
-    for (const item of [dailyLiving, sil]) {
+    for (const item of pair.items) {
       await ClientAssignment.create({
         schedule: SLOTS.map((slot) => ({
-          date: daysAgo(slot.n),
+          date: slot.date,
           startTime: slot.startTime,
           endTime: slot.endTime,
           break: 'No',
@@ -254,6 +260,83 @@ async function main() {
     }
   }
   console.log('worked time created (shiftKey-matched)');
+
+  // ---- 5b. pricing settings: generation prices items off the org fallback
+  // base rate (catalog caps are validation metadata only), so without this
+  // every line item comes back promptRequired and is withheld.
+  const PricingSettings = require('../models/PricingSettings');
+  await PricingSettings.findOneAndUpdate(
+    { organizationId: orgId },
+    {
+      $set: {
+        organizationId: orgId,
+        // Above the unregistered threshold for the seeded cat-1 item
+        // (cap 79.60 x 0.94 = 74.82) so the clamp visibly bites.
+        fallbackBaseRate: 80,
+        enablePriceValidation: true,
+        isActive: true,
+        updatedAt: new Date(),
+      },
+    },
+    { upsert: true }
+  );
+  console.log('pricing settings seeded (fallbackBaseRate 80)');
+
+  // ---- 5c. employee pay rates: employee invoicing refuses to run without
+  // a base rate (invoice_data_processor throws when baseRate <= 0).
+  for (const email of [
+    mailboxes['qa.pm.owner'].address,
+    mailboxes['qa.pm.emp1'].address,
+    mailboxes['qa.pm.emp2'].address,
+  ]) {
+    await db.collection('users').updateOne(
+      { email },
+      {
+        $set: {
+          payRate: 35,
+          rates: {
+            baseRate: 35,
+            saturdayRate: 49,
+            sundayRate: 63,
+            publicHolidayRate: 77,
+            overtimeRate: 49,
+            overtimeRate2: 63,
+            nightShiftRate: 39.2,
+            eveningShiftRate: 38.5,
+          },
+          payType: 'Hourly',
+          updatedAt: new Date(),
+        },
+      }
+    );
+  }
+  console.log('pay rates seeded (base 35)');
+
+  // ---- 5d. org issuer profile: invoice save validates issuer
+  // businessName/address/contactEmail/contactPhone, built by the app from
+  // org name + address + contactDetails.
+  await db.collection('organizations').updateOne(
+    { _id: new mongoose.Types.ObjectId(orgId) },
+    {
+      $set: {
+        address: {
+          street: '1 QA Lane',
+          city: 'Sydney',
+          state: 'NSW',
+          postcode: '2000',
+          country: 'Australia',
+        },
+        contactDetails: {
+          phone: '0400000001',
+          email: 'qa.pm.owner@mailinator.com',
+          website: 'https://qa.example.com',
+          emailVerified: true,
+        },
+        updatedAt: new Date(),
+      },
+    }
+  );
+  console.log('org issuer profile seeded');
 
   // ---- 6. credentials file (gitignored folder) ----
   const credPath = path.join(__dirname, '../../screenshots/qa-unregistered-credentials.txt');
