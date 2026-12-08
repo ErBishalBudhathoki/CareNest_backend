@@ -12,6 +12,7 @@ const Expense = require('../models/Expense');
 const CustomPricing = require('../models/CustomPricing');
 const PricingSettings = require('../models/PricingSettings');
 const SupportItem = require('../models/SupportItem');
+const ndisRegistrationPricingService = require('./ndisRegistrationPricingService');
 const Organization = require('../models/Organization');
 const { priceValidationService } = require('./priceValidationService');
 const TripService = require('./tripService');
@@ -247,7 +248,7 @@ class InvoiceGenerationService {
       
       // Apply pre-configured pricing if enabled
       if (usePreConfiguredPricing) {
-        await this.applyPreConfiguredPricing(lineItems, organizationId || assignment.organizationId, client._id);
+        await this.applyPreConfiguredPricing(lineItems, organizationId || assignment.organizationId, client._id, startDate, options);
       }
       
       // Filter out items with missing prices if skipPricePrompts is true
@@ -306,7 +307,42 @@ class InvoiceGenerationService {
   /**
    * Apply pre-configured pricing to line items
    */
-  async applyPreConfiguredPricing(lineItems, organizationId, clientId) {
+  async applyPreConfiguredPricing(lineItems, organizationId, clientId, serviceDate = null, options = {}) {
+    // Registration-aware pricing (NDIA differentiated pricing from Jan 2027):
+    // clamp unregistered-provider charges to the category threshold and drop
+    // blocked categories unless the caller opted in (options.allowBlockedItems
+    // + options.blockedOverrideReason — the invoice UI wires this opt-in).
+    // The lookup is fail-safe: a registration-resolution error must never
+    // break invoice generation, so it degrades to "registered" (no rules).
+    let regStatus = { organizationId: String(organizationId), isRegistered: true };
+    let regByNumber = new Map();
+    try {
+      regStatus =
+        await ndisRegistrationPricingService.getRegistrationStatus(organizationId);
+      const regNumbers = [
+        ...new Set(lineItems.map((i) => i.ndisItemNumber).filter(Boolean)),
+      ];
+      if (!regStatus.isRegistered && regNumbers.length > 0) {
+        const regDocs = await SupportItem.find({
+          supportItemNumber: { $in: regNumbers },
+        })
+          .sort({ startDate: -1 })
+          .lean();
+        for (const doc of regDocs) {
+          if (!regByNumber.has(doc.supportItemNumber)) {
+            regByNumber.set(doc.supportItemNumber, doc);
+          }
+        }
+      }
+    } catch (error) {
+      logger.warn('Registration pricing lookup failed; skipping rules', {
+        organizationId,
+        error: error.message,
+      });
+      regStatus = { organizationId: String(organizationId), isRegistered: true };
+      regByNumber = new Map();
+    }
+    const registrationExcluded = [];
     for (const item of lineItems) {
       if (!item.unitPrice || item.unitPrice === 0) {
         try {
@@ -335,7 +371,37 @@ class InvoiceGenerationService {
           item.pricingApplied = false;
         }
       }
+
+      // Registration-aware adjustment / block (unregistered providers).
+      const supportDoc = regByNumber.get(item.ndisItemNumber);
+      if (supportDoc && !regStatus.isRegistered) {
+        const outcome = ndisRegistrationPricingService.applyRuleToLine(item, {
+          status: regStatus,
+          supportItem: supportDoc,
+          serviceDate: item.serviceDate || serviceDate || new Date(),
+          allowBlockedItems: options.allowBlockedItems === true,
+          overrideReason: options.blockedOverrideReason || '',
+        });
+        if (!outcome.include) {
+          registrationExcluded.push({
+            ndisItemNumber: item.ndisItemNumber,
+            key: outcome.rule.key,
+          });
+        }
+      }
     }
+
+    if (registrationExcluded.length > 0) {
+      const excludedNumbers = new Set(
+        registrationExcluded.map((e) => e.ndisItemNumber)
+      );
+      for (let i = lineItems.length - 1; i >= 0; i--) {
+        if (excludedNumbers.has(lineItems[i].ndisItemNumber)) {
+          lineItems.splice(i, 1);
+        }
+      }
+    }
+    return { excluded: registrationExcluded };
   }
   
   /**
