@@ -39,7 +39,11 @@ class InvoiceGenerationService {
         usePreConfiguredPricing = true,
         skipPricePrompts = true,
         includeExpenses = true,
-        batchSize = 10
+        batchSize = 10,
+        // Unregistered-provider opt-in for blocked categories; the reason is
+        // recorded on every included line for audit.
+        allowBlockedItems = false,
+        blockedOverrideReason = '',
       } = bulkGenerationParams;
       
       // Validate bulk generation parameters
@@ -93,7 +97,11 @@ class InvoiceGenerationService {
                 usePreConfiguredPricing,
                 skipPricePrompts,
                 includeExpenses,
-                organizationId
+                organizationId,
+                // Unregistered-provider opt-in for blocked categories
+                // (documented reason required; recorded on each line).
+                allowBlockedItems,
+                blockedOverrideReason,
               }
             );
             

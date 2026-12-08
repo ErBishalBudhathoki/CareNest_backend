@@ -646,7 +646,9 @@ class InvoiceController {
         usePreConfiguredPricing = true,
         skipPricePrompts = true,
         includeExpenses = true,
-        batchSize = 10
+        batchSize = 10,
+        allowBlockedItems = false,
+        blockedOverrideReason = '',
       } = req.body;
       
       logger.business('Starting bulk invoice generation', {
@@ -696,7 +698,9 @@ class InvoiceController {
           usePreConfiguredPricing,
           skipPricePrompts,
           includeExpenses,
-          batchSize
+          batchSize,
+          allowBlockedItems,
+          blockedOverrideReason: allowBlockedItems ? blockedOverrideReason : null,
         }
       });
       
@@ -708,7 +712,9 @@ class InvoiceController {
         usePreConfiguredPricing,
         skipPricePrompts,
         includeExpenses,
-        batchSize
+        batchSize,
+        allowBlockedItems,
+        blockedOverrideReason,
       });
       
       // Create audit log entry for bulk generation completion
