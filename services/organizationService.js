@@ -318,6 +318,33 @@ class OrganizationService {
     }
   }
 
+  /**
+   * Validate + merge incoming ndisRegistration changes. Keeps the legacy
+   * isRegistered boolean in sync with the explicit status enum so readers
+   * that only understand the boolean see consistent data.
+   */
+  _sanitizeNdisRegistration(existing, incoming) {
+    if (!incoming || typeof incoming !== 'object') return existing;
+    const base =
+      existing && typeof existing.toObject === 'function'
+        ? existing.toObject()
+        : existing || {};
+    const merged = { ...base, ...incoming };
+    if (
+      merged.status !== undefined &&
+      !['registered', 'unregistered', 'applying'].includes(merged.status)
+    ) {
+      throw new Error('Invalid ndisRegistration.status');
+    }
+    if (merged.evidenceNote !== undefined) {
+      merged.evidenceNote = String(merged.evidenceNote ?? '').slice(0, 500);
+    }
+    if (merged.status) {
+      merged.isRegistered = merged.status !== 'unregistered';
+    }
+    return merged;
+  }
+
   async updateOrganizationDetails(organizationId, updates) {
     try {
       // Add updatedAt timestamp
@@ -329,6 +356,13 @@ class OrganizationService {
           found: false,
           modified: false,
         };
+      }
+
+      if (updates.ndisRegistration !== undefined) {
+        updates.ndisRegistration = this._sanitizeNdisRegistration(
+          existingOrganization.ndisRegistration,
+          updates.ndisRegistration,
+        );
       }
 
       if (updates.contactDetails && typeof updates.contactDetails === 'object') {
@@ -906,10 +940,10 @@ class OrganizationService {
       }
       
       if (ndisRegistration !== undefined) {
-        updateFields.ndisRegistration = {
-          ...organization.ndisRegistration,
-          ...ndisRegistration
-        };
+        updateFields.ndisRegistration = this._sanitizeNdisRegistration(
+          organization.ndisRegistration,
+          ndisRegistration,
+        );
       }
       
       if (timesheetReminders !== undefined) {

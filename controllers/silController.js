@@ -6,6 +6,7 @@ const silRosterService = require('../services/silRosterService');
 const silQuoteService = require('../services/silQuoteService');
 const silRosterOfCareService = require('../services/silRosterOfCareService');
 const silBillingService = require('../services/silBillingService');
+const ndisRegistrationPricingService = require('../services/ndisRegistrationPricingService');
 const serviceAgreementService = require('../services/serviceAgreementService');
 
 /**
@@ -516,8 +517,30 @@ class SILController {
    * whose funding route (claim CSV vs PDF) is stamped from the participant's
    * funding type. See docs/SIL_MANAGEMENT_SPEC.md section 7.
    */
-  generateRosterOfCareInvoice = catchAsync(async (req, res) => {
+  /**
+   * SIL invoicing is a registered-provider product: gate on the explicit
+   * registration status (registered only) so unregistered or still-applying
+   * organisations cannot generate or dispatch SIL invoices.
+   */
+  _requireRegisteredOrg = async (req, res) => {
     const org = this._requireOrg(req, res);
+    if (!org) return null;
+    const reg = await ndisRegistrationPricingService.getRegistrationStatus(
+      org._id || org.id,
+    );
+    if (reg.status !== 'registered') {
+      res.status(403).json({
+        success: false,
+        code: 'SIL_REQUIRES_REGISTERED_ORG',
+        message: `SIL invoicing requires an NDIS-registered organisation (current status: ${reg.status}).`,
+      });
+      return null;
+    }
+    return org;
+  };
+
+  generateRosterOfCareInvoice = catchAsync(async (req, res) => {
+    const org = await this._requireRegisteredOrg(req, res);
     if (!org) return;
     // Milestone 7.1: Support client-supplied idempotency key via header or body
     const idempotencyKey = req.headers['x-idempotency-key'] || req.body.idempotencyKey || null;
@@ -593,7 +616,7 @@ class SILController {
    * Updates workflow status to 'sent' and logs dispatch metadata.
    */
   dispatchInvoice = catchAsync(async (req, res) => {
-    const org = this._requireOrg(req, res);
+    const org = await this._requireRegisteredOrg(req, res);
     if (!org) return;
     const invoiceId = req.params.id;
     const result = await silBillingService.dispatchInvoice(org, invoiceId, {

@@ -28,14 +28,32 @@ function round2(n) {
   return Math.round(n * 100) / 100;
 }
 
-/** undefined/null isRegistered means registered (legacy-safe default). */
+/**
+ * Registration state for pricing/claiming decisions.
+ *
+ * Resolution order: explicit `status` enum wins; legacy documents fall back
+ * to isRegistered (undefined/null = registered). 'applying' is NOT
+ * registered yet — unregistered pricing rules apply until it flips.
+ */
 async function getRegistrationStatus(organizationId) {
   const org = await Organization.findById(organizationId)
     .select('ndisRegistration')
     .lean();
+  const reg = org?.ndisRegistration || {};
+  const status = ['registered', 'unregistered', 'applying'].includes(
+    reg.status,
+  )
+    ? reg.status
+    : reg.isRegistered === false
+      ? 'unregistered'
+      : 'registered';
   return {
     organizationId: String(organizationId),
-    isRegistered: org?.ndisRegistration?.isRegistered !== false,
+    status,
+    isRegistered: status === 'registered',
+    evidenceNote: reg.evidenceNote || null,
+    effectiveFrom: reg.effectiveFrom || reg.renewalDate || null,
+    effectiveTo: reg.effectiveTo || reg.expiryDate || null,
   };
 }
 
@@ -187,6 +205,7 @@ function applyRuleToLine(item, { status, supportItem, serviceDate, allowBlockedI
     meta.registrationBlocked = {
       key: rule.key,
       category: rule.category,
+      status: status.status,
       overridden: Boolean(allowBlockedItems),
       overrideReason: allowBlockedItems ? String(overrideReason || '').trim() : null,
     };
@@ -213,6 +232,7 @@ function applyRuleToLine(item, { status, supportItem, serviceDate, allowBlockedI
       factor: rule.factor,
       cap,
       threshold,
+      status: status.status,
       adjustedFrom: proposed,
     };
     item.unitPrice = threshold;
@@ -225,6 +245,7 @@ function applyRuleToLine(item, { status, supportItem, serviceDate, allowBlockedI
       factor: rule.factor,
       cap,
       threshold,
+      status: status.status,
       adjustedFrom: Number.isFinite(proposed) ? proposed : null,
     };
     item.pricingMetadata = meta;
@@ -280,6 +301,7 @@ async function applyToLookupResult({
       factor: rule.factor,
       cap,
       threshold,
+      status: status.status,
       adjustedFrom: Number.isFinite(proposed) ? proposed : null,
     };
     if (Number.isFinite(proposed) && proposed > threshold) {

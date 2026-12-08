@@ -46,9 +46,22 @@ const organizationSchema = new mongoose.Schema({
   },
   ndisRegistration: {
     isRegistered: Boolean,
+    // Explicit registration state. 'applying' means the organisation is in
+    // the registration process but not yet registered, so unregistered
+    // pricing rules apply until it flips to 'registered'. Legacy documents
+    // without `status` fall back to isRegistered (undefined = registered).
+    status: {
+      type: String,
+      enum: ['registered', 'unregistered', 'applying'],
+    },
     registrationNumber: String,
     renewalDate: String,
-    expiryDate: String
+    expiryDate: String,
+    // Window in which `status` is authoritative, and the audit trail for
+    // why the status was set.
+    effectiveFrom: String,
+    effectiveTo: String,
+    evidenceNote: String,
   },
   integrations: {
     xero: {

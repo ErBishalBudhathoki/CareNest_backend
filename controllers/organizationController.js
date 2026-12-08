@@ -306,6 +306,18 @@ class OrganizationController {
     if (!organizationId) return;
     const updates = req.body;
 
+    const ndisStatus = updates.ndisRegistration?.status;
+    if (
+      ndisStatus !== undefined &&
+      !['registered', 'unregistered', 'applying'].includes(ndisStatus)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          'ndisRegistration.status must be one of registered, unregistered, applying',
+      });
+    }
+
     if (updates.logoUrl) {
       const match = updates.logoUrl.match(/(\/uploads\/[^?#]*)/);
       if (match) {
