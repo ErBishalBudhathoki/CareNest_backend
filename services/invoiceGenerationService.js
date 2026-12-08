@@ -770,7 +770,7 @@ class InvoiceGenerationService {
 
       // Determine provider type: use provided or infer from item metadata
       const inferredProviderType = (() => {
-        const name = (ndisItem.itemName || ndisItem.description || '').toLowerCase();
+        const name = ((ndisItem.itemName ?? ndisItem.supportItemName) || ndisItem.description || '').toLowerCase();
         return name.includes('high intensity') ? 'highIntensity' : 'standard';
       })();
 
@@ -823,12 +823,12 @@ class InvoiceGenerationService {
         const safeQuantity = isNaN(quantity) ? 0 : quantity;
         return {
           date: scheduleItem.date,
-          description: `${ndisItem.itemNumber} - ${ndisItem.itemName || ndisItem.description}`,
+          description: `${ndisItem.itemNumber} - ${(ndisItem.itemName ?? ndisItem.supportItemName) || ndisItem.description}`,
           quantity: parseFloat(safeQuantity.toFixed(2)),
           unitPrice: 0,
           totalPrice: 0,
           ndisItemNumber: ndisItem.itemNumber,
-          ndisItemName: ndisItem.itemName || ndisItem.description,
+          ndisItemName: (ndisItem.itemName ?? ndisItem.supportItemName) || ndisItem.description,
           unit: ndisItem.unit || 'H',
           isHighIntensity: scheduleItem.highIntensity || false,
           startTime: scheduleItem.startTime,
@@ -897,12 +897,12 @@ class InvoiceGenerationService {
 
       return {
         date: scheduleItem.date,
-        description: `${ndisItem.itemNumber} - ${ndisItem.itemName || ndisItem.description}`,
+        description: `${ndisItem.itemNumber} - ${(ndisItem.itemName ?? ndisItem.supportItemName) || ndisItem.description}`,
         quantity: parseFloat(safeQuantity.toFixed(2)),
         unitPrice: parseFloat(safeUnitPrice.toFixed(2)),
         totalPrice: parseFloat(safeTotalPrice.toFixed(2)),
         ndisItemNumber: ndisItem.itemNumber,
-        ndisItemName: ndisItem.itemName || ndisItem.description,
+        ndisItemName: (ndisItem.itemName ?? ndisItem.supportItemName) || ndisItem.description,
         unit: ndisItem.unit || 'H',
         isHighIntensity: scheduleItem.highIntensity || false,
         startTime: scheduleItem.startTime,
@@ -975,7 +975,7 @@ class InvoiceGenerationService {
 
       // Determine provider type: use provided or infer from item metadata
       const inferredProviderType = (() => {
-        const name = (ndisItem.itemName || '').toLowerCase();
+        const name = ((ndisItem.itemName ?? ndisItem.supportItemName) || '').toLowerCase();
         return name.includes('high intensity') ? 'highIntensity' : 'standard';
       })();
       const providerTypeUsed = workEntry.providerType || inferredProviderType || 'standard';
@@ -1010,12 +1010,12 @@ class InvoiceGenerationService {
         // Return a line item with zero pricing for manual review
         return {
           date: workEntry.date || workEntry.shiftDate || workEntry.workDate,
-          description: `${ndisItemNumber} - ${ndisItem.itemName}`,
+          description: `${ndisItemNumber} - ${(ndisItem.itemName ?? ndisItem.supportItemName)}`,
           quantity: parseFloat(hoursWorked.toFixed(2)),
           unitPrice: 0,
           totalPrice: 0,
           ndisItemNumber: ndisItemNumber,
-          ndisItemName: ndisItem.itemName,
+          ndisItemName: (ndisItem.itemName ?? ndisItem.supportItemName),
           unit: ndisItem.unit || 'H',
           hoursWorked: hoursWorked,
           source: 'workedTime',
@@ -1050,12 +1050,12 @@ class InvoiceGenerationService {
         const safeQuantity = isNaN(quantity) ? 0 : quantity;
         return {
           date: workEntry.date || workEntry.shiftDate || workEntry.workDate,
-          description: `${ndisItemNumber} - ${ndisItem.itemName}`,
+          description: `${ndisItemNumber} - ${(ndisItem.itemName ?? ndisItem.supportItemName)}`,
           quantity: parseFloat(safeQuantity.toFixed(2)),
           unitPrice: 0,
           totalPrice: 0,
           ndisItemNumber: ndisItemNumber,
-          ndisItemName: ndisItem.itemName,
+          ndisItemName: (ndisItem.itemName ?? ndisItem.supportItemName),
           unit: ndisItem.unit || 'H',
           hoursWorked: hoursWorked,
           source: 'workedTime',
@@ -1091,12 +1091,12 @@ class InvoiceGenerationService {
 
       return {
         date: workEntry.date || workEntry.shiftDate || workEntry.workDate,
-        description: `${ndisItemNumber} - ${ndisItem.itemName}`,
+        description: `${ndisItemNumber} - ${(ndisItem.itemName ?? ndisItem.supportItemName)}`,
         quantity: parseFloat(safeQuantity.toFixed(2)),
         unitPrice: parseFloat(safeUnitPrice.toFixed(2)),
         totalPrice: parseFloat(safeTotalPrice.toFixed(2)),
         ndisItemNumber: ndisItemNumber,
-        ndisItemName: ndisItem.itemName,
+        ndisItemName: (ndisItem.itemName ?? ndisItem.supportItemName),
         unit: ndisItem.unit || 'H',
         hoursWorked: hoursWorked,
         source: 'workedTime',
