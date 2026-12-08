@@ -274,6 +274,7 @@ class PricingController {
     const organizationId = (req.organizationContext && req.organizationContext.organizationId) || req.params.organizationId || req.query.organizationId;
     const supportItemNumber = req.params.supportItemNumber || req.query.supportItemNumber;
     const { clientId } = req.query;
+    const serviceDate = req.query.serviceDate;
 
     if (!organizationId || !supportItemNumber) {
       return res.status(400).json({
@@ -297,6 +298,7 @@ class PricingController {
       organizationId,
       supportItemNumber,
       result,
+      serviceDate,
     });
 
     res.status(200).json({
@@ -323,12 +325,14 @@ class PricingController {
 
     // Registration-aware adjustment per quoted item (fail-safe per entry).
     const data = result.data;
+    const serviceDate = req.body?.serviceDate;
     if (Array.isArray(data)) {
       for (const entry of data) {
         await ndisRegistrationPricingService.applyToLookupResult({
           organizationId,
           supportItemNumber: entry?.supportItemNumber || entry?.ndisItemNumber,
           result: entry,
+          serviceDate,
         });
       }
     } else if (data && typeof data === 'object') {
@@ -337,6 +341,7 @@ class PricingController {
           organizationId,
           supportItemNumber: entry?.supportItemNumber || key,
           result: entry,
+          serviceDate,
         });
       }
     }

@@ -246,6 +246,7 @@ async function applyToLookupResult({
   organizationId,
   supportItemNumber,
   result,
+  serviceDate,
 }) {
   if (!result || typeof result !== 'object') return result;
   try {
@@ -258,7 +259,11 @@ async function applyToLookupResult({
     const rule = resolveItemRule({
       isRegistered: false,
       supportItem: item,
-      serviceDate: new Date(),
+      // Quote for the service date being invoiced, not "now": the policy is
+      // effective 2027-01-01, so invoices covering 2027 shifts must be
+      // evaluated against that date even when generated earlier.
+      serviceDate:
+        serviceDate instanceof Date ? serviceDate : serviceDate || new Date(),
     });
     if (!rule.applies) return result;
     if (rule.kind === 'blocked') {
