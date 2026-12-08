@@ -340,7 +340,9 @@ class OrganizationService {
       merged.evidenceNote = String(merged.evidenceNote ?? '').slice(0, 500);
     }
     if (merged.status) {
-      merged.isRegistered = merged.status !== 'unregistered';
+      // 'applying' is not registered yet: legacy boolean readers must see
+      // false so they keep applying unregistered treatment.
+      merged.isRegistered = merged.status === 'registered';
     }
     return merged;
   }
