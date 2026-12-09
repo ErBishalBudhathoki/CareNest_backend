@@ -92,6 +92,11 @@ const invoiceSchema = new mongoose.Schema({
     category: String,
     priority: String,
     internalNotes: String,
+    // Documented registration-policy overrides (include-anyway decisions on
+    // blocked categories), persisted so every invoice type keeps the audit
+    // trail of the decision. Free-form: entries carry item, rule key,
+    // category, reason and timestamp.
+    registrationOverrides: mongoose.Schema.Types.Mixed,
     // Phase 4 → 6: back-reference + billing period for SIL roster-of-care
     // invoices. The (RoC, period) pair is the idempotency key so the same
     // roster week is never billed twice.
