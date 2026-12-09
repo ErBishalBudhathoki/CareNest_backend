@@ -16,6 +16,11 @@ if (!uri) {
     process.exit(1);
 }
 
+// LEGACY DEV-ONLY FIXTURE — synthetic data for manual invoice experiments.
+// Never run against a real/production database: it upserts users bound to a
+// placeholder organization ("org_123") that does not exist, orphaning them
+// from org scoping. All identities below are synthetic; use
+// scripts/seed_unregistered_pm_qa.js for realistic QA fixtures instead.
 const users = [
     {
         email: 'test1@tester.com',
@@ -27,10 +32,10 @@ const users = [
         role: 'employee'
     },
     {
-        email: 'bishalkc331@gmail.com',
-        firstName: 'Bishal',
-        lastName: 'KC',
-        abn: '99887766554',
+        email: 'qa.legacy.seed2@mailinator.com',
+        firstName: 'Legacy',
+        lastName: 'SeedTwo',
+        abn: '11223344557',
         organizationId: 'org_123',
         password: 'hashed_password_placeholder',
         role: 'employee'
