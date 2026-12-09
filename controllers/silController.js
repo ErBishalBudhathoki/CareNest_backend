@@ -523,20 +523,25 @@ class SILController {
    * organisations cannot generate or dispatch SIL invoices.
    */
   _requireRegisteredOrg = async (req, res) => {
-    const org = this._requireOrg(req, res);
-    if (!org) return null;
+    // _org() yields the organisation ID (context/header), not a document.
+    const orgId = this._requireOrg(req, res);
+    if (!orgId) return null;
     const reg = await ndisRegistrationPricingService.getRegistrationStatus(
-      org._id || org.id,
+      orgId,
     );
-    if (reg.status !== 'registered') {
+    // Fail-closed here (unlike the pricing path, which degrades to
+    // "registered"): an unresolvable organisation must NOT open SIL.
+    if (!reg.found || reg.status !== 'registered') {
       res.status(403).json({
         success: false,
         code: 'SIL_REQUIRES_REGISTERED_ORG',
-        message: `SIL invoicing requires an NDIS-registered organisation (current status: ${reg.status}).`,
+        message: reg.found
+          ? `SIL invoicing requires an NDIS-registered organisation (current status: ${reg.status}).`
+          : 'SIL invoicing requires an NDIS-registered organisation (organisation not found).',
       });
       return null;
     }
-    return org;
+    return orgId;
   };
 
   generateRosterOfCareInvoice = catchAsync(async (req, res) => {

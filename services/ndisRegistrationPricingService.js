@@ -49,6 +49,9 @@ async function getRegistrationStatus(organizationId) {
       : 'registered';
   return {
     organizationId: String(organizationId),
+    // false when no organisation document matched; pricing callers ignore
+    // this (fail-safe to "registered"), security gates must fail closed.
+    found: !!org,
     status,
     isRegistered: status === 'registered',
     evidenceNote: reg.evidenceNote || null,
