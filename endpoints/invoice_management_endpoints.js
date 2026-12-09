@@ -661,7 +661,13 @@ async function createInvoice(req, res) {
         pdfPath: pdfPath || null,
         pdfArtifactUrl: normalizeObject(pdfArtifact, null)?.url || metadata?.pdfArtifactUrl || null,
         // Only set when the caller supplied a real key; never store null (B54).
-        ...(requestIdempotencyKey ? { idempotencyKey: requestIdempotencyKey } : {})
+        ...(requestIdempotencyKey ? { idempotencyKey: requestIdempotencyKey } : {}),
+        // Documented registration-policy overrides (blocked item + reason),
+        // persisted so wage invoices keep the audit trail of the decision.
+        ...(Array.isArray(metadata?.registrationOverrides) &&
+        metadata.registrationOverrides.length > 0
+          ? { registrationOverrides: metadata.registrationOverrides }
+          : {}),
       },
       header: {
         issuer,
