@@ -88,6 +88,21 @@ jest.mock('../../models/UserOrganization', () => {
   };
 });
 
+// SIL registration gates resolve the organisation document via
+// Organization.findById; the home org is registered so these tests exercise
+// tenancy isolation, not the registered-only SIL rule.
+jest.mock('../../models/Organization', () => {
+  const actual = jest.requireActual('../../models/Organization');
+  actual.findById = jest.fn((id) => ({
+    select: jest.fn().mockReturnThis(),
+    lean: jest.fn().mockResolvedValue({
+      _id: id,
+      ndisRegistration: { isRegistered: true, status: 'registered' },
+    }),
+  }));
+  return actual;
+});
+
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const app = require('../../app');
