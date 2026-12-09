@@ -82,8 +82,8 @@ async function main() {
   if (!org) {
     const now = new Date();
     const res = await db.collection('organizations').insertOne({
-      name: 'QA Unregistered Plan Management',
-      tradingName: 'QA Unregistered PM',
+      name: 'QA Unregistered Provider Services',
+      tradingName: 'QA Provider Services',
       organizationCode: orgCode,
       code: orgCode,
       ownerEmail: mailboxes['qa.pm.owner'].address,
@@ -94,6 +94,14 @@ async function main() {
     });
     org = { _id: res.insertedId };
   }
+  // Role-correct naming: the org is the provider/tenant; the client's
+  // plan-management business is a separate Business under it (see below).
+  await db.collection('organizations').updateOne({ _id: org._id }, {
+    $set: {
+      name: 'QA Unregistered Provider Services',
+      tradingName: 'QA Provider Services',
+    },
+  });
   const orgId = String(org._id);
 
   const User = require('../models/User');
@@ -101,6 +109,7 @@ async function main() {
   const ClientAssignment = require('../models/ClientAssignment');
   const WorkedTime = require('../models/WorkedTime');
   const SupportItem = require('../models/SupportItem');
+  const Business = require('../models/Business');
 
   for (const p of people) {
     const role = p.role;
@@ -145,6 +154,33 @@ async function main() {
     }
     clients.push(doc);
   }
+
+  // The client's plan-management business is a Business UNDER the org
+  // (Admin Dashboard → Get Started → Add Business shape), never the org
+  // itself; clients link to it by name.
+  const pmBusiness = await Business.findOneAndUpdate(
+    { organizationId: orgId, businessName: 'QA Plan Management Co' },
+    {
+      $set: {
+        businessName: 'QA Plan Management Co',
+        businessEmail: 'qa.pm.office@mailinator.com',
+        businessPhone: '0400000002',
+        businessCity: 'Sydney',
+        businessState: 'NSW',
+        organizationId: orgId,
+        createdBy: mailboxes['qa.pm.owner'].address,
+        isActive: true,
+      },
+    },
+    { upsert: true, new: true }
+  );
+  for (const doc of clients) {
+    if (doc.businessName !== pmBusiness.businessName) {
+      doc.businessName = pmBusiness.businessName;
+      await doc.save();
+    }
+  }
+  console.log('plan-management business linked to clients:', pmBusiness.businessName);
   console.log('org + users + clients ready; orgId=', orgId);
 
   // ---- 4. assignments with a real schedule array (matches app matching) ----
