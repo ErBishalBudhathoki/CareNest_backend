@@ -31,6 +31,11 @@ const shiftSchema = new mongoose.Schema({
   // SIL (Phase 4): shifts materialised from a roster of care carry its id so
   // materialisation is idempotent and the roster can be traced to its plan.
   silRosterOfCareId: { type: mongoose.Schema.Types.ObjectId, ref: 'SILRosterOfCare', default: null, index: true },
+  // SIL shift assignment (Schedule Assignment flow): per-shift high-intensity
+  // flag and the NDIS item charged to it. Additive — roster-materialised
+  // shifts leave both unset.
+  highIntensity: { type: Boolean, default: false },
+  ndisItem: { type: mongoose.Schema.Types.Mixed, default: null },
   shiftType: {
     type: String,
     enum: ['day', 'evening', 'active_night', 'sleepover', 'split'],

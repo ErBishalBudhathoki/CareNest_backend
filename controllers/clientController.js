@@ -2,6 +2,8 @@ const clientService = require('../services/clientService');
 const logger = require('../config/logger');
 const clientAuthService = require('../services/clientAuthService');
 const catchAsync = require('../utils/catchAsync');
+const ndisRegistrationPricingService = require('../services/ndisRegistrationPricingService');
+const { isHighIntensityNdisItem } = require('../utils/ndisHighIntensity');
 
 class ClientController {
   activateClient = catchAsync(async (req, res) => {
@@ -265,7 +267,45 @@ class ClientController {
         message: 'Missing required fields: userEmail, clientEmail, dateList'
       });
     }
-    
+
+    // SIL submissions: registered-org gate (fail-closed, parity with the rest
+    // of the SIL module) + server-side high-intensity ↔ NDIS item validation so
+    // the picker's client-side filter cannot be bypassed.
+    const silContext = req.body.silContext || null;
+    if (silContext) {
+      const orgId =
+        req.organizationContext?.organizationId || req.body.organizationId;
+      const reg =
+        await ndisRegistrationPricingService.getRegistrationStatus(orgId);
+      if (!reg.found || reg.status !== 'registered') {
+        return res.status(403).json({
+          success: false,
+          code: 'SIL_REQUIRES_REGISTERED_ORG',
+          message: reg.found
+            ? `SIL shift assignment requires an NDIS-registered organisation (current status: ${reg.status}).`
+            : 'SIL shift assignment requires an NDIS-registered organisation.',
+        });
+      }
+      const entries = Array.isArray(req.body.scheduleWithNdisItems)
+        ? req.body.scheduleWithNdisItems
+        : [];
+      const hiList = Array.isArray(highIntensityList) ? highIntensityList : [];
+      const fallbackItem = req.body.ndisItem;
+      for (let i = 0; i < hiList.length; i++) {
+        if (hiList[i] !== true) continue;
+        const item = (entries[i] && entries[i].ndisItem) || fallbackItem;
+        if (!isHighIntensityNdisItem(item)) {
+          return res.status(422).json({
+            success: false,
+            code: 'HIGH_INTENSITY_ITEM_REQUIRED',
+            message: `Schedule entry ${
+              i + 1
+            } is flagged high intensity but its NDIS item is not a high-intensity item.`,
+          });
+        }
+      }
+    }
+
     const result = await clientService.assignClientToUser(req.body);
     
     res.status(200).json(result);

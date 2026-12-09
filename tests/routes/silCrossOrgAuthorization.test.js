@@ -137,6 +137,7 @@ const silRoutes = [
   ['GET', `/api/sil/rosters?propertyId=${RESOURCE_ID}&weekStarting=2026-10-19`],
   ['POST', '/api/sil/rosters'],
   ['PUT', `/api/sil/rosters/${RESOURCE_ID}`],
+  ['PUT', `/api/sil/rosters/${RESOURCE_ID}/staff`],
   ['POST', `/api/sil/rosters/${RESOURCE_ID}/publish`],
   ['GET', `/api/sil/rosters/${RESOURCE_ID}/compliance`],
 

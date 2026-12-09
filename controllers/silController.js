@@ -297,6 +297,38 @@ class SILController {
     res.json({ success: true, data: report });
   });
 
+  // Staff one roster entry through the SIL-owned seam (Shift.employeeId).
+  // Registered-org gate parity with the rest of the SIL module, fail-closed.
+  staffRosterEntry = catchAsync(async (req, res) => {
+    const org = await this._requireRegisteredOrg(req, res);
+    if (!org) return;
+    const result = await silRosterService.staffRosterEntry(
+      org,
+      req.params.id,
+      req.body || {},
+    );
+    if (result.notFound) {
+      return res
+        .status(404)
+        .json({ success: false, code: 'NOT_FOUND', message: 'Roster not found.' });
+    }
+    if (result.shiftNotFound) {
+      return res.status(404).json({
+        success: false,
+        code: 'SHIFT_NOT_FOUND',
+        message: 'Shift not found in this organisation.',
+      });
+    }
+    if (result.employeeNotFound || result.employeeNotInOrg) {
+      return res.status(422).json({
+        success: false,
+        code: 'EMPLOYEE_NOT_IN_ORG',
+        message: 'Employee is not an active member of this organisation.',
+      });
+    }
+    res.json({ success: true, data: { roster: result.roster } });
+  });
+
   // ---- Quotes ----------------------------------------------------------
 
   listQuotes = catchAsync(async (req, res) => {

@@ -156,6 +156,15 @@ router.post(
   silController.buildRoster,
 );
 router.put('/rosters/:id', silWriteLimiter, mongoId('id'), handleValidationErrors, silController.updateRoster);
+router.put(
+  '/rosters/:id/staff',
+  silWriteLimiter,
+  mongoId('id'),
+  body('shiftId').notEmpty().withMessage('shiftId is required'),
+  body('employeeEmail').isEmail().withMessage('employeeEmail must be a valid email'),
+  handleValidationErrors,
+  silController.staffRosterEntry,
+);
 router.post('/rosters/:id/publish', silWriteLimiter, mongoId('id'), handleValidationErrors, silController.publishRoster);
 router.get('/rosters/:id/compliance', silReadLimiter, mongoId('id'), handleValidationErrors, silController.getRosterCompliance);
 

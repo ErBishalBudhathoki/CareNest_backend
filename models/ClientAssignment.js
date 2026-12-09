@@ -62,6 +62,12 @@ const clientAssignmentSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
     index: true
+  },
+  // SIL linkage (additive): set when the submission originated from the SIL
+  // module so general views can badge SIL assignments.
+  silContext: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null
   }
 }, {
   timestamps: true,

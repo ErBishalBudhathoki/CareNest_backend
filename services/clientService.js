@@ -2,6 +2,7 @@ const Client = require('../models/Client');
 const User = require('../models/User');
 const UserOrganization = require('../models/UserOrganization');
 const ClientAssignment = require('../models/ClientAssignment');
+const mongoose = require('mongoose');
 const GeofenceLocation = require('../models/GeofenceLocation');
 const CustomPricing = require('../models/CustomPricing');
 const auditService = require('./auditService');
@@ -1086,7 +1087,8 @@ class ClientService {
         breakList, 
         ndisItem, 
         highIntensityList, 
-        scheduleWithNdisItems 
+        scheduleWithNdisItems,
+        silContext
       } = assignmentData;
       
       // Verify client exists
@@ -1202,7 +1204,8 @@ class ClientService {
         organizationId: organizationId,
         schedule: scheduleData,
         assignedNdisItemNumber: parsedNdisItem?.itemNumber || (parsedScheduleWithNdisItems.length > 0 ? parsedScheduleWithNdisItems[0].ndisItem?.itemNumber : null),
-        isActive: true
+        isActive: true,
+        ...(silContext != null ? { silContext } : {}),
       };
 
       // Check if assignment already exists
@@ -1213,6 +1216,12 @@ class ClientService {
       });
 
       let finalAssignmentId;
+      // SIL submissions write the Shift store alongside the ClientAssignment
+      // doc; both must land together, so use a transaction when a replica set
+      // is available. Non-SIL calls keep the original single-writer path.
+      const useSilTx = !!(silContext && silContext.rosterOfCareId && organizationId);
+      const session = useSilTx ? await mongoose.startSession() : null;
+      const runWrites = async () => {
       if (existingAssignment) {
         // Update existing assignment
         const existingSchedules = existingAssignment.schedule || [];
@@ -1237,10 +1246,11 @@ class ClientService {
           { 
             $set: {
               schedule: combinedSchedules,
-              updatedAt: new Date()
+              updatedAt: new Date(),
+              ...(silContext != null ? { silContext } : {}),
             }
           },
-          { new: true }
+          { new: true, ...(session ? { session } : {}) }
         );
         
         if (!updateResult) {
@@ -1250,11 +1260,37 @@ class ClientService {
         finalAssignmentId = existingAssignment._id;
       } else {
         // Create new assignment
-        const insertResult = await ClientAssignment.create(newAssignmentData);
+        const insertResult = await ClientAssignment.create(
+          newAssignmentData,
+          session ? { session } : undefined,
+        );
         
         finalAssignmentId = insertResult._id;
       }
-      
+      };
+
+      try {
+        if (session) {
+          await session.withTransaction(async () => {
+            await runWrites();
+            await this._syncSilShifts(
+              {
+                organizationId,
+                userEmail,
+                clientId: clientExists._id,
+                scheduleData,
+                silContext,
+              },
+              session,
+            );
+          });
+        } else {
+          await runWrites();
+        }
+      } finally {
+        if (session) await session.endSession();
+      }
+
       return {
         success: true,
         message: existingAssignment ? 'Assignment updated successfully' : 'Assignment created successfully',
@@ -1262,6 +1298,62 @@ class ClientService {
       };
     } catch (error) {
       throw error;
+    }
+  }
+
+  /**
+   * Mirror submitted schedule entries into the Shift store that the SIL roster
+   * and invoice paths read. Idempotent per (RoC, employee, client, startTime)
+   * so re-submitting a pair updates rather than duplicates. Only reached when
+   * a silContext was supplied; non-SIL callers never touch this.
+   */
+  async _syncSilShifts(
+    { organizationId, userEmail, clientId, scheduleData, silContext },
+    session = null,
+  ) {
+    const Shift = require('../models/Shift');
+    const user = await User.findOne({ email: userEmail, isActive: true })
+      .session(session || undefined)
+      .lean();
+    if (!user) {
+      const err = new Error('Employee not found for SIL shift sync.');
+      err.statusCode = 422;
+      err.code = 'EMPLOYEE_NOT_IN_ORG';
+      throw err;
+    }
+    for (const entry of scheduleData) {
+      const [y, m, d] = String(entry.date).split('-').map(Number);
+      const [sh, sm] = String(entry.startTime).split(':').map(Number);
+      const [eh, em] = String(entry.endTime).split(':').map(Number);
+      const start = new Date(Date.UTC(y, m - 1, d, sh || 0, sm || 0));
+      let end = new Date(Date.UTC(y, m - 1, d, eh || 0, em || 0));
+      if (end <= start) {
+        end = new Date(end.getTime() + 24 * 60 * 60 * 1000);
+      }
+      await Shift.findOneAndUpdate(
+        {
+          silRosterOfCareId: silContext.rosterOfCareId,
+          organizationId,
+          employeeId: user._id,
+          clientId,
+          startTime: start,
+        },
+        {
+          $set: {
+            endTime: end,
+            highIntensity: entry.highIntensity === true,
+            ndisItem: entry.ndisItem || null,
+            isActive: true,
+          },
+          $setOnInsert: {
+            organizationId,
+            employeeId: user._id,
+            clientId,
+            silRosterOfCareId: silContext.rosterOfCareId,
+          },
+        },
+        { upsert: true, new: true, session: session || undefined },
+      );
     }
   }
 

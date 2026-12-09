@@ -33,6 +33,44 @@ class SILRosterService {
   }
 
   /**
+   * Staff one roster entry — who covers a materialised shift — through the
+   * SIL-owned seam. Roster entries derive `assignedStaff`/`staffUserIds` from
+   * `Shift.employeeId`, so that is the single field written here; the roster
+   * is recomputed and returned so clients render counts from the response
+   * instead of refetching (and racing) a rebuild.
+   *
+   * @returns {Promise<Object>} { notFound } | { shiftNotFound } |
+   *   { employeeNotFound } | { employeeNotInOrg } | { roster }
+   */
+  async staffRosterEntry(organizationId, rosterId, { shiftId, employeeEmail } = {}) {
+    const roster = await SILRoster.findOne({ _id: rosterId, organizationId });
+    if (!roster) return { notFound: true };
+
+    const shift = await Shift.findOne({ _id: shiftId, organizationId });
+    if (!shift) return { shiftNotFound: true };
+
+    const User = require('../models/User');
+    const UserOrganization = require('../models/UserOrganization');
+    const user = await User.findOne({ email: employeeEmail, isActive: true }).lean();
+    if (!user) return { employeeNotFound: true };
+    const membership = await UserOrganization.findOne({
+      userId: user._id,
+      organizationId,
+      isActive: true,
+    });
+    if (!membership) return { employeeNotInOrg: true };
+
+    shift.employeeId = user._id;
+    await shift.save();
+
+    const updated = await this.buildRoster(organizationId, {
+      propertyId: roster.propertyId,
+      weekStarting: roster.weekStarting,
+    });
+    return { roster: updated };
+  }
+
+  /**
    * Materialise an active roster of care's agreed weekly pattern into that
    * week's Shifts (unassigned), so staff can be assigned in one place.
    *
