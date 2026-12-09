@@ -125,6 +125,32 @@ This document tracks outstanding questions, areas needing clarification, and pot
   - **Priority**: Low
   - **Assigned**: Product Team
 
+### Remote / Very Remote Price Loadings (MMM gap)
+- **Question**: How should Remote / Very Remote NDIS price loadings be resolved
+  at validation and billing time?
+  - **Context**: Catalog sync (`ndisCatalogSyncService`) parses and stores the
+    2026-27 National / Remote / Very Remote caps, and
+    `priceValidationService.getPriceCap` accepts an explicit region
+    (`national` | `remote` | `veryRemote`). `mmmService` can also derive an MMM
+    rating from a service-delivery postcode and apply the 1.40 / 1.50 loading —
+    but the `mmmLocations` and `mmmOverrides` collections are **empty** (no
+    seeder exists anywhere in the repo) and no caller passes an explicit region.
+    Every validation therefore falls back to the national cap and the
+    Remote / Very Remote caps are unreachable in practice.
+  - **Options**: (a) seed `mmmLocations` from an authoritative NDIA/ABS
+    MMM↔postcode correspondence and decide the policy for postcodes spanning
+    multiple MM levels (mode / min / max — each changes prices); (b) carry an
+    explicit remoteness profile on the organisation or client address and pass
+    it as `region`; (c) keep national-only pricing until an authoritative
+    correspondence is adopted (status quo, documented here).
+  - **Note**: A third-party suburb-level CSV (publicdata.au "Modified Monash
+    Model 2023 by suburb") exists, but it is not an authoritative source and
+    postcode-level aggregation is ambiguous — do not seed pricing-affecting
+    data from it without an owner-approved source.
+  - **Impact**: High for remote providers (price accuracy / compliance)
+  - **Priority**: Medium
+  - **Assigned**: Unassigned
+
 ## Deployment Questions
 
 ### Container Orchestration
