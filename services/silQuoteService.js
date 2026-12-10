@@ -215,6 +215,45 @@ class SILQuoteService {
       });
     }
 
+    // Email the signed agreement to the participant: clients do not use the
+    // app, so email is their only copy of the agreement. Best-effort — a mail
+    // failure must never roll back an acceptance.
+    if (agreement) {
+      try {
+        const Organization = require('../models/Organization');
+        const client = await Client.findById(quote.clientId);
+        const to = client?.clientEmail;
+        if (to) {
+          const emailService = require('./emailService');
+          if (emailService && typeof emailService.sendEmail === 'function') {
+            const org = await Organization.findById(organizationId);
+            const lines = (quote.lines || [])
+              .map(
+                (l) =>
+                  `<li>${l.supportNumber}${l.supportName ? ' — ' + l.supportName : ''} (${l.hoursPerWeek} h/week @ $${l.unitPrice})</li>`,
+              )
+              .join('');
+            const html =
+              `<p>Dear ${signedBy},</p>` +
+              `<p>Your SIL Service Agreement <strong>${agreement.agreementNumber}</strong> with ${org?.name || 'your provider'} has been signed and is active.</p>` +
+              `<p>Agreed supports:</p><ul>${lines}</ul>` +
+              `<p>Please keep this email for your records; your provider holds the authoritative copy.</p>`;
+            await emailService.sendEmail(
+              to,
+              `Your SIL Service Agreement ${agreement.agreementNumber}`,
+              html,
+            );
+          }
+        }
+      } catch (mailErr) {
+        logger.warn('Service agreement email dispatch failed', {
+          error: mailErr.message,
+          quoteId: String(quote._id),
+          organizationId,
+        });
+      }
+    }
+
     return { quote, agreement };
   }
 
