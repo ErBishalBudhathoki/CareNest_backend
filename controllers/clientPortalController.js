@@ -333,6 +333,49 @@ class ClientPortalController {
       return handleError(res, error, 'Internal server error');
     }
   }
+
+  /**
+   * Client-portal: the authenticated client's own SIL quotes.
+   * GET /api/client-portal/sil-quotes
+   */
+  async getMySilQuotes(req, res) {
+    try {
+      const silQuoteService = require('../services/silQuoteService');
+      const quotes = await silQuoteService.listQuotesForClient(req.user);
+      return res.status(200).json({ success: true, data: { quotes } });
+    } catch (error) {
+      console.error('Error in getMySilQuotes controller:', error);
+      return handleError(res, error, 'Internal server error');
+    }
+  }
+
+  /**
+   * Client-portal: the participant signs their own SIL quote.
+   * POST /api/client-portal/sil-quotes/:id/sign
+   */
+  async signMySilQuote(req, res) {
+    try {
+      const silQuoteService = require('../services/silQuoteService');
+      const result = await silQuoteService.signQuoteForClient(
+        req.user,
+        req.params.id,
+        req.body || {},
+        req.ip,
+      );
+      return res.status(200).json({
+        success: true,
+        data: {
+          quoteId: String(result.quote?._id || req.params.id),
+          agreementId: result.agreement
+            ? String(result.agreement._id)
+            : null,
+        },
+      });
+    } catch (error) {
+      console.error('Error in signMySilQuote controller:', error);
+      return handleError(res, error, 'Internal server error');
+    }
+  }
 }
 
 module.exports = new ClientPortalController();

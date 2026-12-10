@@ -45,6 +45,14 @@ router.post('/message', clientPortalController.sendClientMessage);
 router.post('/feedback', clientPortalController.submitServiceFeedback);
 router.get('/feedback-feed', clientPortalController.getFeedbackFeed);
 
+// SIL quote self-signing (client-portal): identity resolved from the
+// authenticated account; a client can only ever see/sign their own quotes.
+router.get('/sil-quotes', clientPortalController.getMySilQuotes);
+router.post(
+  '/sil-quotes/:id/sign',
+  clientPortalController.signMySilQuote,
+);
+
 // Get service history
 router.get('/service-history/:clientId', clientPortalController.getServiceHistory);
 

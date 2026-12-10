@@ -1,6 +1,7 @@
 const SILQuote = require('../models/SILQuote');
 const SILRosterOfCare = require('../models/SILRosterOfCare');
 const Client = require('../models/Client');
+const clientPortalService = require('./clientPortalService');
 // Milestone 6.1: ServiceAgreement model for auto-linking upon quote digital signature
 const ServiceAgreement = require('../models/ServiceAgreement');
 const { priceValidationService } = require('./priceValidationService');
@@ -262,6 +263,81 @@ class SILQuoteService {
       { _id: id, organizationId },
       { status: 'declined', updatedBy: actor },
       { new: true },
+    );
+  }
+
+  /**
+   * Client-portal: quotes belonging to the authenticated client's own
+   * profile. Identity is resolved server-side from the auth account, so a
+   * client can only ever see their own quotes.
+   */
+  async listQuotesForClient(authUser) {
+    const ctx = await clientPortalService.resolveClientContext({ authUser });
+    const quotes = await SILQuote.find({ clientId: ctx.client._id })
+      .sort({ createdAt: -1 })
+      .lean();
+    return quotes.map((q) => ({
+      id: String(q._id),
+      status: q.status,
+      fundingType: q.fundingType,
+      totals: q.totals || {},
+      lines: (q.lines || []).map((l) => ({
+        supportNumber: l.supportNumber,
+        supportName: l.supportName,
+        hoursPerWeek: l.hoursPerWeek,
+        unitPrice: l.unitPrice,
+        days: l.days || [],
+        startTime: l.startTime || '',
+        endTime: l.endTime || '',
+      })),
+      signedBy: q.signature?.signedBy || '',
+      signedAt: q.signature?.signedAt || null,
+    }));
+  }
+
+  /**
+   * Client-portal: the participant signs their own quote. The quote must
+   * belong to the authenticated client; signing reuses the acceptance flow
+   * (cap validation + e-signature record + auto-linked active
+   * ServiceAgreement), so the RoC consent gate is satisfied afterwards.
+   */
+  async signQuoteForClient(authUser, quoteId, payload = {}, ip = '') {
+    const ctx = await clientPortalService.resolveClientContext({ authUser });
+    const quote = await SILQuote.findOne({ _id: quoteId });
+    if (!quote) {
+      const err = new Error('Quote not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    if (String(quote.clientId) !== String(ctx.client._id)) {
+      const err = new Error('You can only sign quotes addressed to you');
+      err.statusCode = 403;
+      throw err;
+    }
+    if (!['sent', 'pending_signature'].includes(quote.status)) {
+      const err = new Error(
+        `Quote cannot be signed from status ${quote.status}`,
+      );
+      err.statusCode = 409;
+      throw err;
+    }
+    const name = String(payload.signedBy || '').trim();
+    if (!name) {
+      const err = new Error('A signatory name is required');
+      err.statusCode = 422;
+      throw err;
+    }
+    return this.acceptQuote(
+      quote.organizationId,
+      quoteId,
+      {
+        signedBy: name,
+        signatoryRole: payload.signatoryRole || 'participant',
+        signatureData: payload.signatureData || '',
+        ipAddress: ip,
+        actor: ctx.authEmail,
+      },
+      ctx.authEmail,
     );
   }
 
