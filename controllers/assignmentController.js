@@ -254,6 +254,8 @@ class AssignmentController {
                     schedule: 1,
                     createdAt: 1,
                     isActive: 1,
+                    // SIL linkage feeds the assignment card's SIL badge.
+                    silContext: 1,
                     // Legacy format for compatibility with Frontend
                     dateList: {
                         $map: {
