@@ -181,6 +181,13 @@ router.get('/quotes/:id', silReadLimiter, mongoId('id'), handleValidationErrors,
 router.put('/quotes/:id', silWriteLimiter, mongoId('id'), handleValidationErrors, silController.updateQuote);
 router.post('/quotes/:id/send', silWriteLimiter, mongoId('id'), handleValidationErrors, silController.sendQuote);
 router.post('/quotes/:id/accept', silWriteLimiter, mongoId('id'), handleValidationErrors, silController.acceptQuote);
+router.post(
+  '/quotes/:id/email-client',
+  silWriteLimiter,
+  mongoId('id'),
+  handleValidationErrors,
+  silController.emailQuoteToClient,
+);
 router.post('/quotes/:id/decline', silWriteLimiter, mongoId('id'), handleValidationErrors, silController.declineQuote);
 router.post('/quotes/:id/convert', silWriteLimiter, mongoId('id'), handleValidationErrors, silController.convertQuote);
 

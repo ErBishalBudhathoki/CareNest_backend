@@ -130,6 +130,57 @@ class SILQuoteService {
    * @param {string} [actor=''] - Actor email
    * @returns {Promise<Object>}
    */
+  /**
+   * Explicit "email the client" action (guide Step 6/8): sends the quote
+   * summary through the organisation's own Gmail account (Email Settings).
+   * Throws NOT_FOUND / CLIENT_EMAIL_MISSING / EMAIL_SETTINGS_MISSING; the
+   * controller maps those to honest HTTP statuses.
+   */
+  async emailQuoteToClient(organizationId, quoteId, actorEmail) {
+    const quote = await SILQuote.findOne({
+      _id: quoteId,
+      organizationId: String(organizationId),
+    });
+    if (!quote) {
+      const err = new Error('Quote not found.');
+      err.code = 'NOT_FOUND';
+      throw err;
+    }
+    const client = await Client.findById(quote.clientId);
+    const to = client?.clientEmail;
+    if (!to) {
+      const err = new Error('Client has no email address on file.');
+      err.code = 'CLIENT_EMAIL_MISSING';
+      throw err;
+    }
+
+    const Organization = require('../models/Organization');
+    const org = await Organization.findById(organizationId);
+    const lines = (quote.lines || [])
+      .map(
+        (l) =>
+          `<li>${l.supportNumber}${l.supportName ? ' — ' + l.supportName : ''} (${l.hoursPerWeek} h/week @ $${l.unitPrice})</li>`,
+      )
+      .join('');
+    const totals = quote.totals || {};
+    const html =
+      `<p>Hello,</p>` +
+      `<p>${org?.name || 'Your provider'} has sent you a SIL quote for your review.</p>` +
+      `<p>Agreed supports:</p><ul>${lines}</ul>` +
+      `<p>Weekly total: <strong>$${totals.weeklyAmount ?? 0}</strong></p>` +
+      `<p>You can review and sign it any time from your Carenest client portal: open the portal, find <strong>Your SIL quotes</strong>, and sign with your own account.</p>`;
+
+    const orgMailService = require('./orgMailService');
+    await orgMailService.sendOrgMail({
+      organizationId,
+      userEmail: actorEmail,
+      to,
+      subject: `Your SIL quote from ${org?.name || 'your provider'}`,
+      html,
+    });
+    return { to };
+  }
+
   async acceptQuote(organizationId, id, signaturePayloadOrActor = {}, actor = '') {
     const quote = await SILQuote.findOne({ _id: id, organizationId });
     if (!quote) return { notFound: true };
@@ -225,25 +276,44 @@ class SILQuoteService {
         const client = await Client.findById(quote.clientId);
         const to = client?.clientEmail;
         if (to) {
-          const emailService = require('./emailService');
-          if (emailService && typeof emailService.sendEmail === 'function') {
-            const org = await Organization.findById(organizationId);
-            const lines = (quote.lines || [])
-              .map(
-                (l) =>
-                  `<li>${l.supportNumber}${l.supportName ? ' — ' + l.supportName : ''} (${l.hoursPerWeek} h/week @ $${l.unitPrice})</li>`,
-              )
-              .join('');
-            const html =
-              `<p>Dear ${signedBy},</p>` +
-              `<p>Your SIL Service Agreement <strong>${agreement.agreementNumber}</strong> with ${org?.name || 'your provider'} has been signed and is active.</p>` +
-              `<p>Agreed supports:</p><ul>${lines}</ul>` +
-              `<p>Please keep this email for your records; your provider holds the authoritative copy.</p>`;
-            await emailService.sendEmail(
+          const org = await Organization.findById(organizationId);
+          const lines = (quote.lines || [])
+            .map(
+              (l) =>
+                `<li>${l.supportNumber}${l.supportName ? ' — ' + l.supportName : ''} (${l.hoursPerWeek} h/week @ $${l.unitPrice})</li>`,
+            )
+            .join('');
+          const html =
+            `<p>Dear ${signedBy},</p>` +
+            `<p>Your SIL Service Agreement <strong>${agreement.agreementNumber}</strong> with ${org?.name || 'your provider'} has been signed and is active.</p>` +
+            `<p>Agreed supports:</p><ul>${lines}</ul>` +
+            `<p>Please keep this email for your records; your provider holds the authoritative copy.</p>`;
+          const subject = `Your SIL Service Agreement ${agreement.agreementNumber}`;
+          // Prefer the organisation's own Gmail account (Email Settings);
+          // fall back to the shared transport when none is configured.
+          const actorEmail =
+            typeof signaturePayloadOrActor === 'object' &&
+            signaturePayloadOrActor !== null
+              ? signaturePayloadOrActor.actorEmail || signaturePayloadOrActor.email
+              : undefined;
+          try {
+            const orgMailService = require('./orgMailService');
+            await orgMailService.sendOrgMail({
+              organizationId,
+              userEmail: actorEmail,
               to,
-              `Your SIL Service Agreement ${agreement.agreementNumber}`,
+              subject,
               html,
-            );
+            });
+          } catch (orgMailErr) {
+            if (orgMailErr && orgMailErr.code === 'EMAIL_SETTINGS_MISSING') {
+              const emailService = require('./emailService');
+              if (emailService && typeof emailService.sendEmail === 'function') {
+                await emailService.sendEmail(to, subject, html);
+              }
+            } else {
+              throw orgMailErr;
+            }
           }
         }
       } catch (mailErr) {

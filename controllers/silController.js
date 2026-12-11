@@ -185,6 +185,40 @@ class SILController {
     res.json({ success: true, data: { absences } });
   });
 
+  // Explicit "email the client" action on a quote (Email Settings account).
+  emailQuoteToClient = catchAsync(async (req, res) => {
+    const org = this._requireOrg(req, res);
+    if (!org) return;
+    try {
+      const result = await silQuoteService.emailQuoteToClient(
+        org,
+        req.params.id,
+        this._actor(req),
+      );
+      res.json({
+        success: true,
+        message: 'Quote emailed to the client.',
+        data: result,
+      });
+    } catch (error) {
+      if (error.code === 'EMAIL_SETTINGS_MISSING') {
+        return res.status(409).json({
+          success: false,
+          code: error.code,
+          message: error.message,
+        });
+      }
+      if (error.code === 'NOT_FOUND' || error.code === 'CLIENT_EMAIL_MISSING') {
+        return res.status(404).json({
+          success: false,
+          code: error.code,
+          message: error.message,
+        });
+      }
+      throw error;
+    }
+  });
+
   // ---- Ratio rules -----------------------------------------------------
 
   listRatioRules = catchAsync(async (req, res) => {

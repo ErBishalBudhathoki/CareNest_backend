@@ -149,6 +149,7 @@ const silRoutes = [
   ['POST', `/api/sil/quotes/${RESOURCE_ID}/accept`],
   ['POST', `/api/sil/quotes/${RESOURCE_ID}/decline`],
   ['POST', `/api/sil/quotes/${RESOURCE_ID}/convert`],
+  ['POST', `/api/sil/quotes/${RESOURCE_ID}/email-client`],
 
   ['GET', '/api/sil/rosters-of-care'],
   ['GET', `/api/sil/rosters-of-care/${RESOURCE_ID}`],
