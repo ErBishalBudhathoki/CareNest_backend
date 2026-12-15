@@ -53,6 +53,15 @@ router.post(
   clientPortalController.signMySilQuote,
 );
 
+// SIL service agreements (client-portal): view + sign agreements the
+// provider sent for signature. Identity is resolved from the authenticated
+// account, so a participant can only ever see/sign their own agreements.
+router.get('/sil-agreements', clientPortalController.getMySilAgreements);
+router.post(
+  '/sil-agreements/:id/sign',
+  clientPortalController.signMySilAgreement,
+);
+
 // Get service history
 router.get('/service-history/:clientId', clientPortalController.getServiceHistory);
 

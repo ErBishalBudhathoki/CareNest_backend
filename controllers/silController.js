@@ -761,11 +761,40 @@ class SILController {
   signServiceAgreement = catchAsync(async (req, res) => {
     const org = this._requireOrg(req, res);
     if (!org) return;
-    const agreement = await serviceAgreementService.sign(org, req.params.id, req.body, this._actor(req));
-    if (!agreement) {
-      return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Service agreement not found.' });
+    try {
+      const agreement = await serviceAgreementService.sign(org, req.params.id, req.body, this._actor(req));
+      if (!agreement) {
+        return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Service agreement not found.' });
+      }
+      res.json({ success: true, message: 'Service agreement signed.', data: agreement });
+    } catch (error) {
+      this._handleError(res, error);
     }
-    res.json({ success: true, message: 'Service agreement signed.', data: agreement });
+  });
+
+  sendServiceAgreementForSignature = catchAsync(async (req, res) => {
+    const org = this._requireOrg(req, res);
+    if (!org) return;
+    try {
+      const result = await serviceAgreementService.sendForSignature(
+        org,
+        req.params.id,
+        this._actor(req),
+      );
+      if (!result) {
+        return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Service agreement not found.' });
+      }
+      res.json({
+        success: true,
+        message: 'Agreement sent for signature.',
+        data: {
+          agreement: result.agreement,
+          emailedTo: result.emailedTo,
+        },
+      });
+    } catch (error) {
+      this._handleError(res, error);
+    }
   });
 
   markServiceAgreementExternallySigned = catchAsync(async (req, res) => {

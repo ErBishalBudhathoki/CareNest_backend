@@ -647,6 +647,185 @@ class ServiceAgreementService {
   }
 
   /**
+   * Send an agreement to the participant for signature: sets status to
+   * `pending_signature`, records history, and emails the participant (through
+   * the organisation's Email Settings account when configured, else the shared
+   * transport). Email delivery is best-effort; the status change is the
+   * durable outcome.
+   */
+  async sendForSignature(organizationId, id, actor = '') {
+    const agreement = await ServiceAgreement.findOne({ _id: id, organizationId });
+    if (!agreement) return null;
+    if (['signed', 'active', 'expired', 'terminated'].includes(agreement.status)) {
+      throw agreementError(
+        'This agreement is already signed or closed.',
+        409,
+        'AGREEMENT_ALREADY_SIGNED',
+      );
+    }
+    agreement.status = 'pending_signature';
+    agreement.updatedBy = actor;
+    if (agreement.custom) {
+      appendHistory(agreement, {
+        by: actor,
+        action: 'sent_for_signature',
+        note: 'Sent to the participant for signature.',
+      });
+    }
+    await agreement.save();
+
+    let emailedTo = '';
+    try {
+      const client = await loadClientInOrg(organizationId, agreement.clientId);
+      const to = normalizeString(client?.clientEmail);
+      if (to) {
+        const organization = await loadOrganization(organizationId);
+        const participantName = displayName(client) || 'there';
+        const html =
+          `<p>Hello ${participantName},</p>` +
+          `<p>${normalizeString(organization?.organizationName) || normalizeString(organization?.name) || 'Your provider'} has sent you a service agreement (${agreement.agreementNumber}) for review and signature.</p>` +
+          `<p>Please sign in to your Carenest client portal, find your service agreements, review the supports and terms, and sign.</p>`;
+        const subject = `Your service agreement ${agreement.agreementNumber} is ready to sign`;
+        try {
+          const orgMailService = require('./orgMailService');
+          await orgMailService.sendOrgMail({
+            organizationId,
+            userEmail: actor,
+            to,
+            subject,
+            html,
+          });
+        } catch (orgMailErr) {
+          if (orgMailErr && orgMailErr.code === 'EMAIL_SETTINGS_MISSING') {
+            const emailService = require('./emailService');
+            if (emailService && typeof emailService.sendEmail === 'function') {
+              await emailService.sendEmail(to, subject, html);
+            }
+          } else {
+            throw orgMailErr;
+          }
+        }
+        emailedTo = to;
+      }
+    } catch (mailErr) {
+      logger.warn('Agreement signature email failed', {
+        error: mailErr.message,
+        agreementId: String(agreement._id),
+        organizationId,
+      });
+    }
+
+    logger.business('Service Agreement Sent For Signature', {
+      event: 'service_agreement_sent_for_signature',
+      organizationId,
+      agreementId: agreement._id.toString(),
+      agreementNumber: agreement.agreementNumber,
+      emailedTo,
+    });
+
+    return { agreement, emailedTo };
+  }
+
+  /**
+   * Client-portal: the participant's own agreements (identity resolved from
+   * the authenticated account; a client only sees their own records).
+   */
+  async listAgreementsForClient(authUser) {
+    const clientPortalService = require('./clientPortalService');
+    const ctx = await clientPortalService.resolveClientContext({ authUser });
+    const rows = await leanResult(
+      ServiceAgreement.find({ clientId: ctx.client._id }).sort({ createdAt: -1 }),
+    );
+    return (rows || []).map((a) => ({
+      id: String(a._id),
+      agreementNumber: a.agreementNumber || '',
+      status: a.status || 'draft',
+      effectiveFrom: a.effectiveFrom ? new Date(a.effectiveFrom).toISOString() : null,
+      effectiveTo: a.effectiveTo ? new Date(a.effectiveTo).toISOString() : null,
+      signedAt: a.signedAt ? new Date(a.signedAt).toISOString() : null,
+      signedBy: a.signedBy?.name || '',
+      signedByRole: a.signedBy?.role || '',
+      source: a.custom?.source || '',
+      sections: a.custom?.sections || [],
+      calculation: a.custom?.calculation
+        ? {
+            state: a.custom.calculation.state || '',
+            period: a.custom.calculation.period || null,
+            totals: a.custom.calculation.totals || {},
+            lines: a.custom.calculation.lines || [],
+            phOccurrences: a.custom.calculation.phOccurrences || [],
+          }
+        : null,
+    }));
+  }
+
+  /**
+   * Client-portal: the participant signs an agreement the provider sent for
+   * signature (`pending_signature`). Takes a typed name, role and consent, and
+   * records the signature timestamp + IP. Signing activates the agreement for
+   * the consent gate (`signed`).
+   */
+  async signAgreementForClient(authUser, agreementId, payload = {}, ip = '') {
+    const clientPortalService = require('./clientPortalService');
+    const ctx = await clientPortalService.resolveClientContext({ authUser });
+    const agreement = await ServiceAgreement.findOne({ _id: agreementId });
+    if (!agreement) {
+      throw agreementError('Agreement not found.', 404, 'NOT_FOUND');
+    }
+    if (String(agreement.clientId) !== String(ctx.client._id)) {
+      throw agreementError(
+        'You can only sign agreements addressed to you.',
+        403,
+        'FORBIDDEN',
+      );
+    }
+    if (agreement.status !== 'pending_signature') {
+      throw agreementError(
+        `Agreement cannot be signed from status ${agreement.status}.`,
+        409,
+        'INVALID_STATUS',
+      );
+    }
+    const name = normalizeString(payload.signedBy ?? payload.name);
+    if (!name) {
+      throw agreementError('A signatory name is required.', 422, 'SIGNATORY_REQUIRED');
+    }
+    const allowedRoles = ['participant', 'guardian', 'nominee'];
+    const role = allowedRoles.includes(payload.signatoryRole ?? payload.role)
+      ? payload.signatoryRole ?? payload.role
+      : 'participant';
+
+    agreement.status = 'signed';
+    agreement.signedAt = new Date();
+    agreement.signedBy = {
+      name,
+      role,
+      signatureData: normalizeString(payload.signatureData),
+      ipAddress: normalizeString(ip),
+    };
+    agreement.updatedBy = ctx.authEmail || name;
+    if (agreement.custom) {
+      appendHistory(agreement, {
+        by: ctx.authEmail || name,
+        action: 'signed_by_participant',
+        note: `Signed electronically by ${name} (${role}).`,
+      });
+    }
+    await agreement.save();
+
+    logger.business('Service Agreement Signed In Portal', {
+      event: 'service_agreement_client_signed',
+      organizationId: agreement.organizationId,
+      agreementId: agreement._id.toString(),
+      agreementNumber: agreement.agreementNumber,
+      signedBy: name,
+      role,
+    });
+
+    return agreement;
+  }
+
+  /**
    * Sign an agreement with participant or nominee signature.
    * Transitions status to 'signed' (or 'active' if effectiveFrom <= now).
    * @param {string} organizationId

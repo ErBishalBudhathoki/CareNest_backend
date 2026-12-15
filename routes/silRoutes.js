@@ -303,5 +303,12 @@ router.post(
   handleValidationErrors,
   silController.markServiceAgreementExternallySigned,
 );
+router.post(
+  '/service-agreements/:id/send-for-signature',
+  silWriteLimiter,
+  mongoId('id'),
+  handleValidationErrors,
+  silController.sendServiceAgreementForSignature,
+);
 
 module.exports = router;

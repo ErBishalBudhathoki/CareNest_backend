@@ -350,6 +350,50 @@ class ClientPortalController {
   }
 
   /**
+   * Client-portal: service agreements belonging to the authenticated
+   * participant.
+   * GET /api/client-portal/sil-agreements
+   */
+  async getMySilAgreements(req, res) {
+    try {
+      const serviceAgreementService = require('../services/serviceAgreementService');
+      const agreements = await serviceAgreementService.listAgreementsForClient(
+        req.user,
+      );
+      return res.status(200).json({ success: true, data: { agreements } });
+    } catch (error) {
+      console.error('Error in getMySilAgreements controller:', error);
+      return handleError(res, error, 'Internal server error');
+    }
+  }
+
+  /**
+   * Client-portal: the participant signs an agreement sent for signature.
+   * POST /api/client-portal/sil-agreements/:id/sign
+   */
+  async signMySilAgreement(req, res) {
+    try {
+      const serviceAgreementService = require('../services/serviceAgreementService');
+      const agreement = await serviceAgreementService.signAgreementForClient(
+        req.user,
+        req.params.id,
+        req.body || {},
+        req.ip,
+      );
+      return res.status(200).json({
+        success: true,
+        data: {
+          agreementId: String(agreement._id || req.params.id),
+          status: agreement.status,
+        },
+      });
+    } catch (error) {
+      console.error('Error in signMySilAgreement controller:', error);
+      return handleError(res, error, 'Internal server error');
+    }
+  }
+
+  /**
    * Client-portal: the participant signs their own SIL quote.
    * POST /api/client-portal/sil-quotes/:id/sign
    */

@@ -171,6 +171,7 @@ const silRoutes = [
   ['PUT', `/api/sil/service-agreements/${RESOURCE_ID}`],
   ['POST', `/api/sil/service-agreements/${RESOURCE_ID}/sign`],
   ['POST', `/api/sil/service-agreements/${RESOURCE_ID}/external-sign`],
+  ['POST', `/api/sil/service-agreements/${RESOURCE_ID}/send-for-signature`],
 ];
 
 function adminToken() {
