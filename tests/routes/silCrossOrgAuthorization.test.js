@@ -163,9 +163,14 @@ const silRoutes = [
   // Milestone 4.2: Service Agreements & Consent Gate
   ['GET', '/api/sil/service-agreements'],
   ['POST', '/api/sil/service-agreements'],
+  ['GET', '/api/sil/service-agreements/clauses'],
+  ['POST', '/api/sil/service-agreements/preview'],
+  ['POST', '/api/sil/service-agreements/upload-pdf'],
   ['GET', `/api/sil/service-agreements/check/${RESOURCE_ID}`],
   ['GET', `/api/sil/service-agreements/${RESOURCE_ID}`],
+  ['PUT', `/api/sil/service-agreements/${RESOURCE_ID}`],
   ['POST', `/api/sil/service-agreements/${RESOURCE_ID}/sign`],
+  ['POST', `/api/sil/service-agreements/${RESOURCE_ID}/external-sign`],
 ];
 
 function adminToken() {

@@ -74,10 +74,10 @@ const FOLDER_RULES = {
     { model: 'ClaimBatch', orgField: 'organizationId', fields: ['fileUrl', 'fileRef'] },
   ],
   agreements: [
-    { model: 'ServiceAgreement', orgField: 'organizationId', fields: ['signedPdfUrl'] },
+    { model: 'ServiceAgreement', orgField: 'organizationId', fields: ['signedPdfUrl', 'custom.externalSignedPdfUrl'] },
   ],
   serviceagreements: [
-    { model: 'ServiceAgreement', orgField: 'organizationId', fields: ['signedPdfUrl'] },
+    { model: 'ServiceAgreement', orgField: 'organizationId', fields: ['signedPdfUrl', 'custom.externalSignedPdfUrl'] },
   ],
 };
 
@@ -86,7 +86,7 @@ const DEFAULT_RULES = [
   { model: 'EmployeeDocument', orgField: 'organizationId', fields: ['fileUrl'] },
   { model: 'Expense', orgField: 'organizationId', fields: ['receiptUrl', 'receiptFiles', 'receiptPhotos'] },
   { model: 'ClaimBatch', orgField: 'organizationId', fields: ['fileUrl', 'fileRef'] },
-  { model: 'ServiceAgreement', orgField: 'organizationId', fields: ['signedPdfUrl'] },
+  { model: 'ServiceAgreement', orgField: 'organizationId', fields: ['signedPdfUrl', 'custom.externalSignedPdfUrl'] },
   { model: 'Note', orgField: 'organizationId', fields: ['attachments.url'] },
   { model: 'LeaveRequest', orgField: 'organizationId', fields: ['attachments.url'] },
   { model: 'Client', orgField: 'organizationId', fields: ['plan.documentUrl'] },

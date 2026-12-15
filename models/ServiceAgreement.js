@@ -1,5 +1,42 @@
 const mongoose = require('mongoose');
 
+const agreementSectionSchema = new mongoose.Schema(
+  {
+    key: { type: String, default: '', trim: true },
+    title: { type: String, default: '', trim: true },
+    body: { type: String, default: '' },
+  },
+  { _id: false },
+);
+
+const agreementHistorySchema = new mongoose.Schema(
+  {
+    at: { type: Date, default: Date.now },
+    by: { type: String, default: '' },
+    action: { type: String, default: '' },
+    note: { type: String, default: '' },
+  },
+  { _id: false },
+);
+
+// Custom agreement content (research doc §5). Optional so auto-generated
+// quote agreements keep their existing shape and behaviour.
+const customAgreementSchema = new mongoose.Schema(
+  {
+    createdBy: { type: String, default: '' },
+    createdAt: { type: Date, default: null },
+    sections: { type: [agreementSectionSchema], default: [] },
+    clauseLibraryIds: { type: [String], default: [] },
+    calculation: { type: mongoose.Schema.Types.Mixed, default: null },
+    source: { type: String, enum: ['built', 'external', ''], default: 'built' },
+    externalSignedPdfUrl: { type: String, default: '' },
+    externalSignedConfirmedAt: { type: Date, default: null },
+    externalSignedConfirmedBy: { type: String, default: '' },
+    history: { type: [agreementHistorySchema], default: [] },
+  },
+  { _id: false },
+);
+
 /**
  * Service Agreement Model (Milestone 4.2)
  * Represents an NDIS Service Agreement between the provider and participant/nominee.
@@ -76,6 +113,7 @@ const serviceAgreementSchema = new mongoose.Schema(
     },
     notes: { type: String, default: '' },
     signedPdfUrl: { type: String, default: '' },
+    custom: { type: customAgreementSchema, default: null },
     createdBy: { type: String, default: '' },
     updatedBy: { type: String, default: '' },
   },
@@ -100,6 +138,19 @@ const serviceAgreementSchema = new mongoose.Schema(
         if (ret.effectiveFrom) ret.effectiveFrom = ret.effectiveFrom.toISOString();
         if (ret.effectiveTo) ret.effectiveTo = ret.effectiveTo.toISOString();
         if (ret.signedAt) ret.signedAt = ret.signedAt.toISOString();
+        if (ret.custom) {
+          if (ret.custom.createdAt) ret.custom.createdAt = ret.custom.createdAt.toISOString();
+          if (ret.custom.externalSignedConfirmedAt) {
+            ret.custom.externalSignedConfirmedAt =
+              ret.custom.externalSignedConfirmedAt.toISOString();
+          }
+          if (Array.isArray(ret.custom.history)) {
+            ret.custom.history = ret.custom.history.map((entry) => ({
+              ...entry,
+              at: entry.at ? new Date(entry.at).toISOString() : null,
+            }));
+          }
+        }
         if (ret.createdAt) ret.createdAt = ret.createdAt.toISOString();
         if (ret.updatedAt) ret.updatedAt = ret.updatedAt.toISOString();
         return ret;

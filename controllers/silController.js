@@ -731,8 +731,31 @@ class SILController {
   createServiceAgreement = catchAsync(async (req, res) => {
     const org = this._requireOrg(req, res);
     if (!org) return;
-    const agreement = await serviceAgreementService.create(org, req.body, this._actor(req));
-    res.status(201).json({ success: true, message: 'Service agreement created.', data: agreement });
+    try {
+      const agreement = await serviceAgreementService.create(org, req.body, this._actor(req));
+      res.status(201).json({ success: true, message: 'Service agreement created.', data: agreement });
+    } catch (error) {
+      this._handleError(res, error);
+    }
+  });
+
+  updateServiceAgreement = catchAsync(async (req, res) => {
+    const org = this._requireOrg(req, res);
+    if (!org) return;
+    try {
+      const agreement = await serviceAgreementService.update(
+        org,
+        req.params.id,
+        req.body,
+        this._actor(req),
+      );
+      if (!agreement) {
+        return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Service agreement not found.' });
+      }
+      res.json({ success: true, message: 'Service agreement updated.', data: agreement });
+    } catch (error) {
+      this._handleError(res, error);
+    }
   });
 
   signServiceAgreement = catchAsync(async (req, res) => {
@@ -743,6 +766,97 @@ class SILController {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Service agreement not found.' });
     }
     res.json({ success: true, message: 'Service agreement signed.', data: agreement });
+  });
+
+  markServiceAgreementExternallySigned = catchAsync(async (req, res) => {
+    const org = this._requireOrg(req, res);
+    if (!org) return;
+    try {
+      const agreement = await serviceAgreementService.markExternallySigned(
+        org,
+        req.params.id,
+        req.body,
+        this._actor(req),
+      );
+      if (!agreement) {
+        return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Service agreement not found.' });
+      }
+      res.json({
+        success: true,
+        message: 'Agreement marked as externally signed.',
+        data: agreement,
+      });
+    } catch (error) {
+      this._handleError(res, error);
+    }
+  });
+
+  getAgreementClauseStarter = catchAsync(async (req, res) => {
+    const org = this._requireOrg(req, res);
+    if (!org) return;
+    const data = await serviceAgreementService.getClauseStarter(org, req.query.state || null, {
+      clientId: req.query.clientId || null,
+      nomineeName: req.query.nomineeName || '',
+      effectiveFrom: req.query.effectiveFrom || '',
+      effectiveTo: req.query.effectiveTo || '',
+      paymentFrequency: req.query.paymentFrequency || '',
+    });
+    res.json({ success: true, data });
+  });
+
+  previewAgreementCalculation = catchAsync(async (req, res) => {
+    const org = this._requireOrg(req, res);
+    if (!org) return;
+    try {
+      const data = await serviceAgreementService.previewCalculation(org, req.body || {});
+      res.json({ success: true, data });
+    } catch (error) {
+      this._handleError(res, error);
+    }
+  });
+
+  uploadServiceAgreementPdf = catchAsync(async (req, res) => {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        code: 'NO_FILE',
+        message: 'No file uploaded.',
+      });
+    }
+    const originalName = String(req.file.originalname || '');
+    const isPdf =
+      req.file.mimetype === 'application/pdf' || /\.pdf$/i.test(originalName);
+    if (!isPdf) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_FILE_TYPE',
+        message: 'Only PDF files can be attached to a service agreement.',
+      });
+    }
+    const { buildFileProxyUrl } = require('./fileController');
+    let fileUrl;
+    if (req.file.location || req.file.key) {
+      const key = String(req.file.key || '').replace(/^\/+/, '');
+      const sourceUrl =
+        req.file.location ||
+        `https://${process.env.R2_BUCKET_NAME}.${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${key}`;
+      fileUrl = buildFileProxyUrl(req, sourceUrl);
+    } else if (req.file.filename) {
+      const protocol = req.protocol || 'https';
+      const host = req.get('host');
+      fileUrl = `${protocol}://${host}/uploads/${req.file.filename}`;
+    } else {
+      return res.status(500).json({
+        success: false,
+        code: 'UPLOAD_FAILED',
+        message: 'Upload did not produce a stored file.',
+      });
+    }
+    res.status(201).json({
+      success: true,
+      message: 'Signed agreement PDF uploaded.',
+      data: { fileUrl, filename: originalName, mimetype: 'application/pdf' },
+    });
   });
 
   checkServiceAgreement = catchAsync(async (req, res) => {

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const rateLimit = require('express-rate-limit');
 const { body, param, query, validationResult } = require('express-validator');
+const { upload } = require('../config/storage');
 const silController = require('../controllers/silController');
 const { authenticateUser, requireRoles } = require('../middleware/auth');
 const { requireOrgMembership } = require('../middleware/requireOrgMembership');
@@ -224,10 +225,48 @@ router.post(
   silWriteLimiter,
   [
     mongoId('clientId', body),
-    body('effectiveFrom').notEmpty().withMessage('effectiveFrom is required'),
+    body('effectiveFrom')
+      .optional({ nullable: true, checkFalsy: true })
+      .isISO8601()
+      .withMessage('effectiveFrom must be a valid ISO 8601 date'),
+    body('effectiveTo')
+      .optional({ nullable: true, checkFalsy: true })
+      .isISO8601()
+      .withMessage('effectiveTo must be a valid ISO 8601 date'),
   ],
   handleValidationErrors,
   silController.createServiceAgreement,
+);
+// Custom agreement helpers (resolved #4). Static paths must precede `/:id`.
+router.get(
+  '/service-agreements/clauses',
+  silReadLimiter,
+  [query('clientId').optional().isMongoId().withMessage('Invalid clientId')],
+  handleValidationErrors,
+  silController.getAgreementClauseStarter,
+);
+router.post(
+  '/service-agreements/preview',
+  silReadLimiter,
+  [
+    body('clientId')
+      .optional({ nullable: true, checkFalsy: true })
+      .isMongoId()
+      .withMessage('Invalid clientId'),
+    body('lines').optional().isArray().withMessage('lines must be an array'),
+  ],
+  handleValidationErrors,
+  silController.previewAgreementCalculation,
+);
+router.post(
+  '/service-agreements/upload-pdf',
+  silWriteLimiter,
+  (req, res, next) => {
+    req.uploadFolder = 'agreements';
+    next();
+  },
+  upload.single('file'),
+  silController.uploadServiceAgreementPdf,
 );
 router.get(
   '/service-agreements/check/:clientId',
@@ -243,12 +282,26 @@ router.get(
   handleValidationErrors,
   silController.getServiceAgreement,
 );
+router.put(
+  '/service-agreements/:id',
+  silWriteLimiter,
+  mongoId('id'),
+  handleValidationErrors,
+  silController.updateServiceAgreement,
+);
 router.post(
   '/service-agreements/:id/sign',
   silWriteLimiter,
   mongoId('id'),
   handleValidationErrors,
   silController.signServiceAgreement,
+);
+router.post(
+  '/service-agreements/:id/external-sign',
+  silWriteLimiter,
+  mongoId('id'),
+  handleValidationErrors,
+  silController.markServiceAgreementExternallySigned,
 );
 
 module.exports = router;

@@ -21,6 +21,7 @@
  */
 
 const { normalizeToIsoDate } = require('../utils/dateHelpers');
+const clauseLibrary = require('../config/serviceAgreementClauses');
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const WEEKDAY_KEYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -342,6 +343,7 @@ function calculateAgreement(input = {}) {
 
   return {
     state: input.state || null,
+    partialWeekPolicy: 'prorata',
     period: hasPeriod
       ? { from: fromKey, to: toKey }
       : null,
@@ -576,6 +578,29 @@ async function resolveHolidayKeys(options = {}) {
 }
 
 /**
+ * Resolve the AU state/territory for an agreement's holiday/clause context:
+ * explicit state → organisation billing address → participant address.
+ */
+async function resolveOrganizationState(organizationId, deps = {}) {
+  if (!organizationId) return null;
+  try {
+    const Organization = deps.Organization || require('../models/Organization');
+    if (Organization && typeof Organization.findById === 'function') {
+      const query = Organization.findById(organizationId);
+      const org =
+        query && typeof query.select === 'function'
+          ? await query.select('address.state').lean()
+          : await query;
+      const raw = String(org?.address?.state || '').trim().toUpperCase();
+      if (raw) return raw.startsWith('AU-') ? raw.slice(3) : raw;
+    }
+  } catch {
+    // Fall through to participant state.
+  }
+  return null;
+}
+
+/**
  * Async wrapper: resolves holiday calendar + line PH/override pricing and
  * runs `calculateAgreement`, returning a snapshot suitable for
  * `ServiceAgreement.custom.calculation`.
@@ -620,6 +645,8 @@ async function buildCustomAgreementCalculation(input = {}) {
           HolidayService: deps.HolidayService || null,
         });
 
+  const resolvedState = state || (await resolveOrganizationState(organizationId, deps));
+
   const resolvedLines = await resolveLinesPricing(lines, {
     organizationId,
     clientId,
@@ -634,12 +661,13 @@ async function buildCustomAgreementCalculation(input = {}) {
     holidays: holidayList,
     boardAndLodgingWeekly,
     paymentFrequency,
-    state,
+    state: resolvedState,
   });
 
   return {
     ...calc,
-    state,
+    state: resolvedState,
+    clauseState: clauseLibrary.normalizeState(resolvedState),
     generatedAt: new Date().toISOString(),
   };
 }
@@ -662,5 +690,6 @@ module.exports = {
   resolveLinePricing,
   resolveLinesPricing,
   resolveHolidayKeys,
+  resolveOrganizationState,
   buildCustomAgreementCalculation,
 };
