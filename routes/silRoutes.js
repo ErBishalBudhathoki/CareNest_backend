@@ -269,6 +269,44 @@ router.post(
   silController.uploadServiceAgreementPdf,
 );
 router.get(
+  '/service-agreements/clause-library',
+  silReadLimiter,
+  [query('state').optional().isString().withMessage('state must be a string')],
+  handleValidationErrors,
+  silController.listServiceAgreementClauses,
+);
+router.post(
+  '/service-agreements/clause-library',
+  silWriteLimiter,
+  [
+    body('title').trim().isLength({ min: 1 }).withMessage('title is required'),
+    body('body').trim().isLength({ min: 1 }).withMessage('body is required'),
+  ],
+  handleValidationErrors,
+  silController.createServiceAgreementClause,
+);
+router.post(
+  '/service-agreements/clause-library/import-starter',
+  silWriteLimiter,
+  [body('state').optional().isString().withMessage('state must be a string')],
+  handleValidationErrors,
+  silController.importServiceAgreementClauseStarter,
+);
+router.put(
+  '/service-agreements/clause-library/:clauseId',
+  silWriteLimiter,
+  mongoId('clauseId'),
+  handleValidationErrors,
+  silController.updateServiceAgreementClause,
+);
+router.delete(
+  '/service-agreements/clause-library/:clauseId',
+  silWriteLimiter,
+  mongoId('clauseId'),
+  handleValidationErrors,
+  silController.deleteServiceAgreementClause,
+);
+router.get(
   '/service-agreements/check/:clientId',
   silReadLimiter,
   mongoId('clientId'),

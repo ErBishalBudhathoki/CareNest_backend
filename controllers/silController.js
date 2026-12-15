@@ -8,6 +8,7 @@ const silRosterOfCareService = require('../services/silRosterOfCareService');
 const silBillingService = require('../services/silBillingService');
 const ndisRegistrationPricingService = require('../services/ndisRegistrationPricingService');
 const serviceAgreementService = require('../services/serviceAgreementService');
+const serviceAgreementClauseService = require('../services/serviceAgreementClauseService');
 
 /**
  * SIL management API (Phase 4). All handlers are org-scoped via the
@@ -814,6 +815,99 @@ class SILController {
         success: true,
         message: 'Agreement marked as externally signed.',
         data: agreement,
+      });
+    } catch (error) {
+      this._handleError(res, error);
+    }
+  });
+
+  // ---- Organisation clause library -------------------------------------
+  // Reusable clauses owned by the organisation. Inserting one into an
+  // agreement copies its text into the agreement's sections, so library edits
+  // never change an agreement that is already drafted/signed.
+
+  listServiceAgreementClauses = catchAsync(async (req, res) => {
+    const org = this._requireOrg(req, res);
+    if (!org) return;
+    const clauses = await serviceAgreementClauseService.list(org, {
+      includeInactive: req.query.includeInactive === 'true',
+      state: req.query.state || null,
+    });
+    res.json({ success: true, data: { clauses } });
+  });
+
+  createServiceAgreementClause = catchAsync(async (req, res) => {
+    const org = this._requireOrg(req, res);
+    if (!org) return;
+    try {
+      const clause = await serviceAgreementClauseService.create(
+        org,
+        req.body,
+        this._actor(req),
+      );
+      res.status(201).json({
+        success: true,
+        message: 'Clause created.',
+        data: clause,
+      });
+    } catch (error) {
+      this._handleError(res, error);
+    }
+  });
+
+  updateServiceAgreementClause = catchAsync(async (req, res) => {
+    const org = this._requireOrg(req, res);
+    if (!org) return;
+    try {
+      const clause = await serviceAgreementClauseService.update(
+        org,
+        req.params.clauseId,
+        req.body,
+        this._actor(req),
+      );
+      if (!clause) {
+        return res.status(404).json({
+          success: false,
+          code: 'NOT_FOUND',
+          message: 'Clause not found.',
+        });
+      }
+      res.json({ success: true, message: 'Clause updated.', data: clause });
+    } catch (error) {
+      this._handleError(res, error);
+    }
+  });
+
+  deleteServiceAgreementClause = catchAsync(async (req, res) => {
+    const org = this._requireOrg(req, res);
+    if (!org) return;
+    const clause = await serviceAgreementClauseService.deactivate(
+      org,
+      req.params.clauseId,
+      this._actor(req),
+    );
+    if (!clause) {
+      return res.status(404).json({
+        success: false,
+        code: 'NOT_FOUND',
+        message: 'Clause not found.',
+      });
+    }
+    res.json({ success: true, message: 'Clause deactivated.' });
+  });
+
+  importServiceAgreementClauseStarter = catchAsync(async (req, res) => {
+    const org = this._requireOrg(req, res);
+    if (!org) return;
+    try {
+      const result = await serviceAgreementClauseService.importStarter(
+        org,
+        { state: req.body?.state || null, actor: this._actor(req) },
+      );
+      res.status(201).json({
+        success: true,
+        message: 'Starter clauses imported.',
+        data: result,
       });
     } catch (error) {
       this._handleError(res, error);

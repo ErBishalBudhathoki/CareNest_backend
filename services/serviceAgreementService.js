@@ -507,14 +507,17 @@ class ServiceAgreementService {
 
     if (customFieldsPresent(data)) {
       const request = extractCustomRequest(data);
-      // Editing the actual supports/calculation of a signed/active agreement
-      // is refused; updating notes/PDF on an already-signed record is allowed.
+      // A signed/active agreement is frozen: its supports, calculation,
+      // clause text and library provenance can no longer change. Updating the
+      // attached PDF or notes on an already-signed record is still allowed.
       const changesSupports =
         request.lines !== undefined ||
         (request.period !== undefined && request.period !== null);
-      if (wasLocked && changesSupports) {
+      const changesClauses =
+        request.sections !== undefined || request.clauseLibraryIds !== undefined;
+      if (wasLocked && (changesSupports || changesClauses)) {
         throw agreementError(
-          'This agreement is already signed/active; its supports and calculation can no longer change.',
+          'This agreement is already signed/active; its supports, calculation and clauses can no longer change.',
           409,
           'AGREEMENT_LOCKED',
         );

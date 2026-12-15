@@ -389,6 +389,30 @@ describe('serviceAgreementService — custom agreements', () => {
     expect(agreement.save).not.toHaveBeenCalled();
   });
 
+  test('update refuses changing clauses/provenance on a signed agreement (frozen)', async () => {
+    const agreement = {
+      _id: 'sa1',
+      status: 'signed',
+      clientId: 'client123',
+      custom: { sections: [], source: 'built', history: [] },
+      save: jest.fn(),
+    };
+    mockAgreementFindOne.mockResolvedValue(agreement);
+
+    await expect(
+      serviceAgreementService.update(
+        'org1',
+        'sa1',
+        {
+          sections: [{ key: 'parties', title: 'Parties', body: 'edited' }],
+          clauseLibraryIds: ['clause1'],
+        },
+        'admin@org.com',
+      ),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'AGREEMENT_LOCKED' });
+    expect(agreement.save).not.toHaveBeenCalled();
+  });
+
   test('update on a draft recomputes the snapshot and appends history', async () => {
     const agreement = {
       _id: 'sa1',
