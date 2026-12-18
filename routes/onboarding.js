@@ -4,6 +4,7 @@ const rateLimit = require('express-rate-limit');
 const { body, param } = require('express-validator');
 const { handleValidationErrors } = require('../middleware/validation');
 const OnboardingController = require('../controllers/onboardingController');
+const { normalizeDocumentType } = require('../utils/onboardingDocumentTypes');
 const { authenticateUser } = require('../middleware/auth');
 const { requireAdmin } = require('../middleware/rbac');
 const { upload } = require('../config/storage');
@@ -29,10 +30,14 @@ const updateStepValidation = [
 ];
 
 const documentValidation = [
-  body('type').isIn(['passport', 'drivers_license', 'first_aid', 'ndis_screening', 'other', 'visa', 'police_check']).withMessage('Invalid document type'),
+  body('type')
+    .custom((value) => normalizeDocumentType(value) !== null)
+    .withMessage('Invalid document type'),
   body('fileUrl').notEmpty().withMessage('File URL is required'),
   body('fileName').optional().trim().isLength({ max: 255 }).withMessage('File name too long'),
-  body('expiryDate').optional().isISO8601().withMessage('Invalid expiry date')
+  // The app sends null when no expiry date was entered; optional() alone
+  // only skips undefined, so skip null/empty too.
+  body('expiryDate').optional({ values: 'falsy' }).isISO8601().withMessage('Invalid expiry date')
 ];
 
 const verifyValidation = [

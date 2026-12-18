@@ -1,4 +1,5 @@
 const OnboardingService = require('../services/onboardingService');
+const { normalizeDocumentType } = require('../utils/onboardingDocumentTypes');
 const logger = require('../config/logger');
 const catchAsync = require('../utils/catchAsync');
 const { ObjectId } = require('mongodb');
@@ -84,10 +85,15 @@ class OnboardingController {
             return res.status(400).json({ success: false, message: 'Type and File URL are required' });
         }
 
+        const normalizedType = normalizeDocumentType(type);
+        if (!normalizedType) {
+            return res.status(400).json({ success: false, message: 'Invalid document type' });
+        }
+
         const doc = await OnboardingService.saveDocument({
             userId: uid,
             organizationId: orgId,
-            type,
+            type: normalizedType,
             fileUrl,
             expiryDate: expiryDate ? new Date(expiryDate) : null,
             documentNumber

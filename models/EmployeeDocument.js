@@ -7,7 +7,7 @@ const employeeDocumentSchema = new mongoose.Schema({
   type: { 
     type: String, 
     required: true,
-    enum: ['passport', 'drivers_license', 'first_aid', 'ndis_screening', 'other', 'visa', 'police_check'] 
+    enum: ['passport', 'drivers_license', 'first_aid', 'ndis_screening', 'other', 'visa', 'police_check', 'wwcc', 'qualifications'] 
   },
   
   documentNumber: String,

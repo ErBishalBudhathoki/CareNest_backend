@@ -152,17 +152,38 @@ class OnboardingService {
         // Join with login collection (User model) to get names
         // Using aggregation to mimic original behavior
         const { toSafeString } = require('../utils/security');
+        // Current users live in the `users` collection (User model); legacy
+        // accounts live in `login`. Look up both and keep the record even if
+        // no user document is found, so a pending onboarding is never hidden.
         return await OnboardingRecord.aggregate([
             { $match: { organizationId: toSafeString(organizationId) } }, // Ensure organizationId is string as per model
             {
                 $lookup: {
-                    from: 'login', // User collection name
+                    from: 'users',
                     localField: 'userId',
                     foreignField: '_id',
-                    as: 'user'
+                    as: 'usersDoc'
                 }
             },
-            { $unwind: '$user' },
+            {
+                $lookup: {
+                    from: 'login',
+                    localField: 'userId',
+                    foreignField: '_id',
+                    as: 'loginDoc'
+                }
+            },
+            {
+                $addFields: {
+                    user: {
+                        $ifNull: [
+                            { $arrayElemAt: ['$usersDoc', 0] },
+                            { $arrayElemAt: ['$loginDoc', 0] }
+                        ]
+                    }
+                }
+            },
+            { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } },
             {
                 $project: {
                     _id: 1,
