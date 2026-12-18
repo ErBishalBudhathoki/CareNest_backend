@@ -444,7 +444,7 @@ function csvEscape(value) {
   return text;
 }
 
-function toCsv(rows, totals) {
+function toCsv(rows) {
   const header = CSV_COLUMNS.map(([, label]) => csvEscape(label)).join(',');
   const lines = rows.map((row) =>
     CSV_COLUMNS.map(([key]) => {
@@ -453,14 +453,94 @@ function toCsv(rows, totals) {
       return csvEscape(value);
     }).join(','),
   );
-  const totalRow = CSV_COLUMNS.map(([key]) => {
-    if (key === 'employeeId') return 'TOTAL';
-    if (key === 'firstName' || key === 'lastName') return '';
-    if (key === 'email') return `${totals.employees} employee(s)`;
-    if (NUMERIC_KEYS.has(key)) return round2(totals[key]).toFixed(2);
-    return '';
-  }).join(',');
-  return `${[header, ...lines, totalRow].join('\r\n')}\r\n`;
+  // No TOTAL row: payroll/accounting importers treat every data row as an
+  // employee record. Totals are returned separately in the summary.
+  return `${[header, ...lines].join('\r\n')}\r\n`;
+}
+
+const QUICKBOOKS_COLUMNS = [
+  'Employee',
+  'Employee ID',
+  'Pay Type',
+  'Pay Period Start',
+  'Pay Period End',
+  'Pay Date',
+  'Hours',
+  'Rate',
+  'Amount',
+];
+
+const QUICKBOOKS_PAY_TYPES = [
+  ['Regular', 'ordinaryHours', 'ordinaryPay'],
+  ['Afternoon Shift', 'afternoonHours', 'afternoonPay'],
+  ['Night Shift', 'nightHours', 'nightPay'],
+  ['Saturday', 'saturdayHours', 'saturdayPay'],
+  ['Sunday', 'sundayHours', 'sundayPay'],
+  ['Public Holiday', 'publicHolidayHours', 'publicHolidayPay'],
+  ['Overtime 1.5x', 'overtime15Hours', 'overtime15Pay'],
+  ['Overtime 2.0x', 'overtime20Hours', 'overtime20Pay'],
+  ['Weekly Overtime', 'weeklyOvertimeHours', 'weeklyOvertimePay'],
+];
+
+const QUICKBOOKS_ALLOWANCES = [
+  ['Meal Allowance', 'mealAllowance'],
+  ['Sleepover Allowance', 'sleepoverAllowance'],
+  ['First Aid Allowance', 'firstAidAllowance'],
+];
+
+/**
+ * QuickBooks-friendly payroll CSV: one line per employee per pay type, the
+ * shape QuickBooks Online (AU) timesheet/payroll import maps and QuickBooks
+ * Desktop payroll import expects (Employee, Pay Type, Hours, Rate, Amount).
+ * No header metadata and no TOTAL row, so every line imports cleanly.
+ */
+function toQuickBooksCsv(rows) {
+  const header = QUICKBOOKS_COLUMNS.map(csvEscape).join(',');
+  const lines = [];
+  for (const row of rows) {
+    const employee = `${row.firstName || ''} ${row.lastName || ''}`.trim();
+    const base = [
+      employee,
+      row.employeeId,
+      null,
+      row.periodStart,
+      row.periodEnd,
+      row.payDate,
+    ];
+    for (const [payType, hoursKey, payKey] of QUICKBOOKS_PAY_TYPES) {
+      const hours = Number(row[hoursKey]) || 0;
+      const amount = round2(row[payKey]);
+      if (hours <= 0 && amount === 0) continue;
+      const rate = hours > 0 ? Number((amount / hours).toFixed(4)) : '';
+      lines.push(
+        [
+          ...base.slice(0, 2),
+          payType,
+          ...base.slice(3),
+          hours > 0 ? hours.toFixed(2) : '',
+          rate === '' ? '' : rate,
+          amount.toFixed(2),
+        ]
+          .map(csvEscape)
+          .join(','),
+      );
+    }
+    for (const [payType, amountKey] of QUICKBOOKS_ALLOWANCES) {
+      const amount = round2(row[amountKey]);
+      if (amount === 0) continue;
+      lines.push(
+        [...base.slice(0, 2), payType, ...base.slice(3), '', '', amount.toFixed(2)]
+          .map(csvEscape)
+          .join(','),
+      );
+    }
+  }
+  return `${[header, ...lines].join('\r\n')}\r\n`;
+}
+
+function exportFilename(startKey, endKey, frequency, format) {
+  const suffix = format === 'quickbooks' ? '_quickbooks' : '';
+  return `payroll_export_${startKey}_${endKey}_${frequency}${suffix}.csv`;
 }
 
 function normalizeDateKey(value) {
@@ -486,6 +566,7 @@ class PayrollExportService {
     payFrequency = 'fortnightly',
     payDate,
     employeeEmails = null,
+    format = 'standard',
   }) {
     const startKey = normalizeDateKey(startDate);
     const endKey = normalizeDateKey(endDate);
@@ -493,6 +574,7 @@ class PayrollExportService {
       throw new Error('organizationId, startDate and endDate are required');
     }
     const frequency = PAY_FREQUENCIES.includes(payFrequency) ? payFrequency : 'fortnightly';
+    const exportFormat = format === 'quickbooks' ? 'quickbooks' : 'standard';
     const effectivePayDate = normalizeDateKey(payDate) || endKey;
     const fyStartKey = financialYearStartKey(endKey);
     const orgId = String(organizationId);
@@ -512,13 +594,14 @@ class PayrollExportService {
           periodEnd: endKey,
           payDate: effectivePayDate,
           payFrequency: frequency,
+          format: exportFormat,
           generatedAt: new Date().toISOString(),
           currency: 'AUD',
         },
         rows: [],
         totals: { employees: 0 },
-        csv: toCsv([], { employees: 0 }),
-        filename: `payroll_export_${startKey}_${endKey}_${frequency}.csv`,
+        csv: exportFormat === 'quickbooks' ? toQuickBooksCsv([]) : toCsv([]),
+        filename: exportFilename(startKey, endKey, frequency, exportFormat),
       };
     }
 
@@ -641,7 +724,7 @@ class PayrollExportService {
       periodEnd: endKey,
     });
     const totals = buildTotals(rows);
-    const csv = toCsv(rows, totals);
+    const csv = exportFormat === 'quickbooks' ? toQuickBooksCsv(rows) : toCsv(rows);
 
     return {
       metadata: {
@@ -649,6 +732,7 @@ class PayrollExportService {
         periodEnd: endKey,
         payDate: effectivePayDate,
         payFrequency: frequency,
+        format: exportFormat,
         generatedAt: new Date().toISOString(),
         currency: 'AUD',
         superRate: taxService.getSuperRate(effectivePayDate),
@@ -656,7 +740,7 @@ class PayrollExportService {
       rows,
       totals,
       csv,
-      filename: `payroll_export_${startKey}_${endKey}_${frequency}.csv`,
+      filename: exportFilename(startKey, endKey, frequency, exportFormat),
     };
   }
 
@@ -686,6 +770,7 @@ class PayrollExportService {
       periodEnd: exportResult.metadata?.periodEnd,
       payDate: exportResult.metadata?.payDate,
       payFrequency: exportResult.metadata?.payFrequency,
+      format: exportResult.metadata?.format || 'standard',
       currency: 'AUD',
     };
   }
@@ -694,6 +779,7 @@ class PayrollExportService {
 module.exports = new PayrollExportService();
 module.exports.buildPayrollRows = buildPayrollRows;
 module.exports.toCsv = toCsv;
+module.exports.toQuickBooksCsv = toQuickBooksCsv;
 module.exports.buildTotals = buildTotals;
 module.exports.CSV_COLUMNS = CSV_COLUMNS;
 module.exports.PAY_FREQUENCIES = PAY_FREQUENCIES;

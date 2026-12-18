@@ -97,7 +97,11 @@ const exportDataValidation = [
     .isISO8601().withMessage('payDate must be a valid date'),
   body('employeeEmails')
     .optional()
-    .isArray().withMessage('employeeEmails must be an array')
+    .isArray().withMessage('employeeEmails must be an array'),
+  body('format')
+    .optional()
+    .isIn(['standard', 'quickbooks'])
+    .withMessage('format must be standard or quickbooks')
 ];
 
 // Professional payroll export (CSV + summary + rows)
@@ -110,6 +114,36 @@ router.post(
   exportDataValidation,
   handleValidationErrors,
   payrollController.exportData
+);
+
+// List generated payroll exports (newest first)
+// GET /api/payroll/exports
+router.get(
+  '/exports',
+  authenticateUser,
+  requireAdmin,
+  payrollReadLimiter,
+  payrollController.listExports
+);
+
+// Download a generated payroll export (CSV content)
+// GET /api/payroll/exports/:id/download
+router.get(
+  '/exports/:id/download',
+  authenticateUser,
+  requireAdmin,
+  payrollReadLimiter,
+  payrollController.downloadExport
+);
+
+// Delete a generated payroll export
+// DELETE /api/payroll/exports/:id
+router.delete(
+  '/exports/:id',
+  authenticateUser,
+  requireAdmin,
+  payrollExportLimiter,
+  payrollController.deleteExport
 );
 
 // Export Payroll Data

@@ -2,6 +2,7 @@ const taxService = require('../../services/taxService');
 const {
   buildPayrollRows,
   toCsv,
+  toQuickBooksCsv,
   buildTotals,
   CSV_COLUMNS,
   _internal,
@@ -179,7 +180,7 @@ describe('payrollExportService.buildPayrollRows', () => {
     expect(rows[0].paygTax).toBe(0);
   });
 
-  test('CSV has every column, one row per employee and a totals row', async () => {
+  test('CSV has every column and one data row per employee (no TOTAL row)', async () => {
     const shifts = [shift('2026-12-14T09:00:00', '2026-12-14T17:30:00')];
     const rows = await buildPayrollRows({
       ...baseOptions,
@@ -188,25 +189,69 @@ describe('payrollExportService.buildPayrollRows', () => {
       allFyShiftsByEmail: { 'perm@example.com': shifts },
     });
     const totals = buildTotals(rows);
-    const csv = toCsv(rows, totals);
+    const csv = toCsv(rows);
     const lines = csv.trim().split('\r\n');
-    expect(lines).toHaveLength(3); // header + 1 employee + totals
+    // Importers treat every row as an employee record, so no TOTAL row.
+    expect(lines).toHaveLength(2);
     expect(lines[0].split(',')).toHaveLength(CSV_COLUMNS.length);
     expect(lines[0]).toContain('Base Hourly Rate');
     expect(lines[0]).toContain('PAYG Tax');
     expect(lines[0]).toContain('Superannuation (SG)');
     expect(lines[0]).toContain('YTD Gross');
-    expect(lines[2].startsWith('TOTAL,')).toBe(true);
     expect(lines[1]).toContain('280.00');
+    expect(totals.grossPay).toBe(280);
+    expect(csv).not.toContain('TOTAL');
   });
 
   test('csv escaping quotes values containing commas or quotes', () => {
-    const csv = toCsv(
-      [{ employeeId: '1', firstName: 'A, "B"', anomalies: 'line1; line2' }],
-      { employees: 1 },
-    );
+    const csv = toCsv([
+      { employeeId: '1', firstName: 'A, "B"', anomalies: 'line1; line2' },
+    ]);
     expect(csv).toContain('"A, ""B"""');
     expect(csv).toContain('line1; line2');
+  });
+
+  test('QuickBooks CSV emits one line per employee per pay type, import-safe', async () => {
+    const permShifts = [
+      shift('2026-12-14T09:00:00', '2026-12-14T17:30:00'),
+      shift('2026-12-19T09:00:00', '2026-12-19T13:00:00', { breakDuration: 0 }),
+      shift('2026-12-20T09:00:00', '2026-12-20T13:00:00', { breakDuration: 0 }),
+    ];
+    const rows = await buildPayrollRows({
+      ...baseOptions,
+      employees: [permEmployee],
+      shiftsByEmail: { 'perm@example.com': permShifts },
+      allFyShiftsByEmail: { 'perm@example.com': permShifts },
+    });
+    const csv = toQuickBooksCsv(rows);
+    const lines = csv.trim().split('\r\n');
+    expect(lines[0]).toBe(
+      'Employee,Employee ID,Pay Type,Pay Period Start,Pay Period End,Pay Date,Hours,Rate,Amount',
+    );
+    expect(lines).toHaveLength(4);
+    expect(lines[1]).toContain('Pat Perm,emp-perm,Regular,2026-12-14,2026-12-27,2026-12-27,8.00,35,280.00');
+    expect(lines[2]).toContain('Saturday,2026-12-14,2026-12-27,2026-12-27,4.00,52.5,210.00');
+    expect(lines[3]).toContain('Sunday,2026-12-14,2026-12-27,2026-12-27,4.00,70,280.00');
+    expect(csv).not.toContain('TOTAL');
+  });
+
+  test('QuickBooks CSV includes allowance lines with blank hours/rate', () => {
+    const csv = toQuickBooksCsv([
+      {
+        employeeId: 'e1',
+        firstName: 'A',
+        lastName: 'B',
+        periodStart: '2026-12-14',
+        periodEnd: '2026-12-27',
+        payDate: '2026-12-27',
+        ordinaryHours: 0,
+        ordinaryPay: 0,
+        mealAllowance: 17.5,
+      },
+    ]);
+    const lines = csv.trim().split('\r\n');
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toBe('A B,e1,Meal Allowance,2026-12-14,2026-12-27,2026-12-27,,,17.50');
   });
 });
 
