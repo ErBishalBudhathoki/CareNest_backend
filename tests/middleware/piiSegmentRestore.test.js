@@ -79,4 +79,18 @@ describe('piiSegmentRestore middleware', () => {
     run(req);
     expect(req.url).toBe('/api/initData/~0');
   });
+
+  test('re-parses req.query for the restored query string', () => {
+    const req = makeReq(
+      '/api/bank-details/getBankDetails?userEmail=~&organizationId=abc123',
+      headerFor({ path: [], query: { userEmail: 'alice@example.com' } })
+    );
+    // Express's query middleware has already materialised req.query.
+    req.query = { userEmail: '~', organizationId: 'abc123' };
+    run(req);
+    expect(req.query).toEqual({
+      userEmail: 'alice@example.com',
+      organizationId: 'abc123',
+    });
+  });
 });

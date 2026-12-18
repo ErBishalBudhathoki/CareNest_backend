@@ -79,6 +79,18 @@ function restorePiiSegments(req, res, next) {
 
     if (changed) {
       req.url = rebuiltQuery ? `${path}?${rebuiltQuery}` : path;
+      if (rebuiltQuery) {
+        // Express's built-in query middleware has already parsed req.query
+        // from the original URL (it is an own property on req), so re-parse
+        // the restored query for handlers. qs matches Express's default
+        // extended query parser.
+        try {
+          // eslint-disable-next-line global-require
+          req.query = require('qs').parse(rebuiltQuery);
+        } catch (_) {
+          // Leave the parsed query untouched; validators will reject.
+        }
+      }
     }
   } catch (_) {
     // Leave the URL untouched; validators will reject the placeholder.
