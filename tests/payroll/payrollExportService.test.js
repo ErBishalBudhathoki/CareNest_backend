@@ -1,0 +1,239 @@
+const taxService = require('../../services/taxService');
+const {
+  buildPayrollRows,
+  toCsv,
+  buildTotals,
+  CSV_COLUMNS,
+  _internal,
+} = require('../../services/payrollExportService');
+
+const sydney = (dateTime) => new Date(`${dateTime}+11:00`);
+
+const shift = (start, end, extra = {}) => ({
+  _id: `${start}-${end}`,
+  userEmail: 'perm@example.com',
+  shiftDate: start.slice(0, 10),
+  startTime: sydney(start),
+  endTime: sydney(end),
+  breakDuration: 30,
+  isActive: true,
+  ...extra,
+});
+
+describe('taxService (2024-25+ resident scales)', () => {
+  test('annual tax uses Stage 3 brackets', () => {
+    expect(taxService.calculateAnnualTax(18200)).toBe(0);
+    expect(taxService.calculateAnnualTax(20000)).toBeCloseTo(288, 2);
+    expect(taxService.calculateAnnualTax(50000)).toBeCloseTo(5788, 2);
+    expect(taxService.calculateAnnualTax(150000)).toBeCloseTo(36838, 2);
+  });
+
+  test('withholding scales by pay frequency', () => {
+    // $1,000/week, $2,000/fortnight, $4,333.33/month all annualise to ~$52k.
+    expect(taxService.calculateWithholding(1000, { payFrequency: 'weekly' })).toBe(123);
+    expect(taxService.calculateWithholding(2000, { payFrequency: 'fortnightly' })).toBe(246);
+    expect(taxService.calculateWithholding(4333.33, { payFrequency: 'monthly' })).toBe(532);
+  });
+
+  test('no tax-free threshold scale taxes from the first dollar', () => {
+    expect(
+      taxService.calculateWithholding(1000, {
+        payFrequency: 'weekly',
+        claimTaxFreeThreshold: false,
+      }),
+    ).toBe(179);
+  });
+
+  test('legacy boolean option still means weekly + threshold', () => {
+    expect(taxService.calculateWithholding(1000, true)).toBe(123);
+    expect(taxService.calculateWithholding(0)).toBe(0);
+  });
+
+  test('super rate is effective-dated (11.5% -> 12% on 1 Jul 2025)', () => {
+    expect(taxService.calculateSuper(1000, { payDate: '2025-01-15' })).toBe(115);
+    expect(taxService.calculateSuper(1000, { payDate: '2026-12-19' })).toBe(120);
+  });
+});
+
+describe('payrollExportService.buildPayrollRows', () => {
+  const permEmployee = {
+    id: 'emp-perm',
+    _id: 'emp-perm',
+    firstName: 'Pat',
+    lastName: 'Perm',
+    email: 'perm@example.com',
+    employmentType: 'permanent_pt',
+    payRate: 35,
+  };
+  const casualEmployee = {
+    id: 'emp-casual',
+    _id: 'emp-casual',
+    firstName: 'Casey',
+    lastName: 'Casual',
+    email: 'casual@example.com',
+    employmentType: 'casual',
+    payRate: 32,
+  };
+  const baseOptions = {
+    payFrequency: 'fortnightly',
+    payDate: '2026-12-27',
+    periodStart: '2026-12-14',
+    periodEnd: '2026-12-27',
+  };
+
+  test('computes per-category hours/pay, tax, super, net, leave and YTD', async () => {
+    const permShifts = [
+      shift('2026-12-14T09:00:00', '2026-12-14T17:30:00'), // 8h ordinary
+      shift('2026-12-19T09:00:00', '2026-12-19T13:00:00', { breakDuration: 0 }), // 4h Saturday
+      shift('2026-12-20T09:00:00', '2026-12-20T13:00:00', { breakDuration: 0 }), // 4h Sunday
+      shift('2026-12-25T09:00:00', '2026-12-25T17:30:00'), // 8h public holiday
+    ];
+    const rows = await buildPayrollRows({
+      ...baseOptions,
+      employees: [permEmployee],
+      shiftsByEmail: { 'perm@example.com': permShifts },
+      allFyShiftsByEmail: { 'perm@example.com': permShifts },
+      holidaySet: new Set(['2026-12-25']),
+      onboardingByUserId: {
+        'emp-perm': { steps: { taxDetails: { taxScale: 'tax-free-threshold' } } },
+      },
+      leaveTakenByUserId: {
+        'emp-perm': [{ leaveType: 'annual', totalHours: 8 }],
+      },
+      leaveBalancesByUserId: {
+        'emp-perm': [
+          { leaveType: 'annual', currentBalance: 76 },
+          { leaveType: 'sick', currentBalance: 38 },
+        ],
+      },
+    });
+
+    expect(rows).toHaveLength(1);
+    const row = rows[0];
+    expect(row.ordinaryHours).toBe(8);
+    expect(row.ordinaryPay).toBe(280);
+    expect(row.saturdayHours).toBe(4);
+    expect(row.saturdayPay).toBe(210);
+    expect(row.sundayHours).toBe(4);
+    expect(row.sundayPay).toBe(280);
+    expect(row.publicHolidayHours).toBe(8);
+    expect(row.publicHolidayPay).toBe(700);
+    expect(row.grossPay).toBe(1470);
+    expect(row.paygTax).toBe(123);
+    expect(row.superannuation).toBe(176.4);
+    expect(row.netPay).toBe(1347);
+    expect(row.annualLeaveTaken).toBe(8);
+    expect(row.annualLeaveBalance).toBe(76);
+    expect(row.personalLeaveBalance).toBe(38);
+    expect(row.annualLeaveAccrued).toBeGreaterThan(0);
+    expect(row.ytdGross).toBe(1470);
+    expect(row.ytdTax).toBe(123);
+    expect(row.ytdSuper).toBe(176.4);
+  });
+
+  test('casual loading applies and sub-threshold earnings withhold no tax', async () => {
+    const shifts = [shift('2026-12-14T09:00:00', '2026-12-14T17:30:00', {
+      userEmail: 'casual@example.com',
+    })];
+    const rows = await buildPayrollRows({
+      ...baseOptions,
+      employees: [casualEmployee],
+      shiftsByEmail: { 'casual@example.com': shifts },
+      allFyShiftsByEmail: { 'casual@example.com': shifts },
+      onboardingByUserId: {
+        'emp-casual': { steps: { taxDetails: { taxScale: 'no-tax-free-threshold' } } },
+      },
+    });
+    const row = rows[0];
+    // 32 * 1.25 casual loading * 8h
+    expect(row.grossPay).toBe(320);
+    // No tax-free threshold: 16% from the first dollar, annualised fortnightly.
+    expect(row.paygTax).toBe(51);
+    expect(row.superannuation).toBe(38.4);
+  });
+
+  test('daily overtime beyond 8h is paid at 1.5x and flagged anomalies', async () => {
+    const shifts = [
+      shift('2026-12-14T07:00:00', '2026-12-14T21:00:00', { breakDuration: 0 }),
+    ];
+    const rows = await buildPayrollRows({
+      ...baseOptions,
+      employees: [permEmployee],
+      shiftsByEmail: { 'perm@example.com': shifts },
+      allFyShiftsByEmail: { 'perm@example.com': shifts },
+    });
+    const row = rows[0];
+    expect(row.overtime15Hours).toBeGreaterThan(0);
+    expect(row.overtime15Pay).toBeGreaterThan(0);
+    expect(row.grossPay).toBeGreaterThan(8 * 35);
+    expect(row.anomalies).toContain('break');
+  });
+
+  test('employees without shifts still produce a zero row', async () => {
+    const rows = await buildPayrollRows({
+      ...baseOptions,
+      employees: [permEmployee],
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].grossPay).toBe(0);
+    expect(rows[0].paygTax).toBe(0);
+  });
+
+  test('CSV has every column, one row per employee and a totals row', async () => {
+    const shifts = [shift('2026-12-14T09:00:00', '2026-12-14T17:30:00')];
+    const rows = await buildPayrollRows({
+      ...baseOptions,
+      employees: [permEmployee],
+      shiftsByEmail: { 'perm@example.com': shifts },
+      allFyShiftsByEmail: { 'perm@example.com': shifts },
+    });
+    const totals = buildTotals(rows);
+    const csv = toCsv(rows, totals);
+    const lines = csv.trim().split('\r\n');
+    expect(lines).toHaveLength(3); // header + 1 employee + totals
+    expect(lines[0].split(',')).toHaveLength(CSV_COLUMNS.length);
+    expect(lines[0]).toContain('Base Hourly Rate');
+    expect(lines[0]).toContain('PAYG Tax');
+    expect(lines[0]).toContain('Superannuation (SG)');
+    expect(lines[0]).toContain('YTD Gross');
+    expect(lines[2].startsWith('TOTAL,')).toBe(true);
+    expect(lines[1]).toContain('280.00');
+  });
+
+  test('csv escaping quotes values containing commas or quotes', () => {
+    const csv = toCsv(
+      [{ employeeId: '1', firstName: 'A, "B"', anomalies: 'line1; line2' }],
+      { employees: 1 },
+    );
+    expect(csv).toContain('"A, ""B"""');
+    expect(csv).toContain('line1; line2');
+  });
+});
+
+describe('payrollExportService helpers', () => {
+  test('financial year starts 1 July', () => {
+    expect(_internal.financialYearStartKey('2026-12-27')).toBe('2026-07-01');
+    expect(_internal.financialYearStartKey('2026-03-15')).toBe('2025-07-01');
+  });
+
+  test('leave totals split annual vs personal/sick', () => {
+    expect(
+      _internal.leaveTotals([
+        { leaveType: 'annual', totalHours: 8 },
+        { leaveType: 'sick', totalHours: 4 },
+        { leaveType: 'personal', totalHours: 2 },
+        { leaveType: 'longService', totalHours: 5 },
+      ]),
+    ).toEqual({ annual: 8, personal: 6 });
+  });
+
+  test('balance totals sum current balances', () => {
+    expect(
+      _internal.balanceTotals([
+        { leaveType: 'annual', currentBalance: 76 },
+        { leaveType: 'sick', currentBalance: 30 },
+        { leaveType: 'personal', currentBalance: 8 },
+      ]),
+    ).toEqual({ annual: 76, personal: 38 });
+  });
+});

@@ -195,6 +195,7 @@ class AdvancedPayrollService {
 
       // Aggregate across shifts using the segmented engine.
       const totals = this._emptyTotals();
+      const earningsByCategory = {};
       let shiftAmountTotal = 0;
       const allowanceTotals = { firstAid: 0, meal: 0, sleepover: 0 };
       const firstAidByWeek = new Map();
@@ -217,6 +218,10 @@ class AdvancedPayrollService {
 
         this._accumulateHours(totals, aggregates);
         shiftAmountTotal += amount.gross;
+        for (const [category, value] of Object.entries(amount.byCategory || {})) {
+          earningsByCategory[category] =
+            (earningsByCategory[category] || 0) + (Number(value) || 0);
+        }
 
         if (Array.isArray(pricedSegments)) {
           // Milestone 5.1: Exclude passive sleepover segments ($0 rate) from weekly overtime calculation
@@ -322,6 +327,7 @@ class AdvancedPayrollService {
         period,
         profile,
         totals,
+        earningsByCategory,
         penalties,
         weeklyOvertime,
         allowances: {
@@ -515,7 +521,7 @@ class AdvancedPayrollService {
     return { saturday, sunday, publicHoliday, overtime, total, grossFromShifts: this._round(grossFromShifts) };
   }
 
-  _buildResult({ userId, period, profile, totals, penalties, weeklyOvertime, allowances, grossPay }) {
+  _buildResult({ userId, period, profile, totals, earningsByCategory, penalties, weeklyOvertime, allowances, grossPay }) {
     const baseHours = totals.baseHours + totals.afternoonShiftHours + totals.nightShiftHours;
     const baseAmount = this._round(
       totals.baseHours * this._categoryRate(profile, 'base') +
@@ -546,6 +552,11 @@ class AdvancedPayrollService {
           sleepoverHours: this._round(totals.sleepoverHours || 0),
           totalHours: this._round(totals.totalHours),
         },
+        // Per-category dollar earnings (base, afternoon, night, saturday,
+        // sunday, publicHoliday, overtimeFirst2h, overtimeAfter2h).
+        earningsByCategory: Object.fromEntries(
+          Object.entries(earningsByCategory || {}).map(([k, v]) => [k, this._round(v)]),
+        ),
         penalties,
         weeklyOvertime: weeklyOvertime || null,
         allowances,

@@ -80,6 +80,38 @@ router.get(
   payrollController.getSummary
 );
 
+const exportDataValidation = [
+  body('startDate')
+    .matches(dateRegex).withMessage('StartDate must be in YYYY-MM-DD format')
+    .isISO8601().withMessage('StartDate must be a valid date'),
+  body('endDate')
+    .matches(dateRegex).withMessage('EndDate must be in YYYY-MM-DD format')
+    .isISO8601().withMessage('EndDate must be a valid date'),
+  body('payFrequency')
+    .optional()
+    .isIn(['weekly', 'fortnightly', 'monthly'])
+    .withMessage('payFrequency must be weekly, fortnightly or monthly'),
+  body('payDate')
+    .optional()
+    .matches(dateRegex).withMessage('payDate must be in YYYY-MM-DD format')
+    .isISO8601().withMessage('payDate must be a valid date'),
+  body('employeeEmails')
+    .optional()
+    .isArray().withMessage('employeeEmails must be an array')
+];
+
+// Professional payroll export (CSV + summary + rows)
+// POST /api/payroll/export-data
+router.post(
+  '/export-data',
+  authenticateUser,
+  requireAdmin,
+  payrollExportLimiter,
+  exportDataValidation,
+  handleValidationErrors,
+  payrollController.exportData
+);
+
 // Export Payroll Data
 // POST /api/payroll/export/:format
 router.post(
