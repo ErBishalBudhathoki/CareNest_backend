@@ -178,14 +178,11 @@ async function computePeriod(employee, shifts, holidaySet, periodLabel) {
   const wo = d.weeklyOvertime || { amount: 0, hours: 0 };
   const allowances = d.allowances || {};
 
-  const ordinaryHours = round2(
-    (h.baseHours || 0) +
-      (h.afternoonShiftHours || 0) +
-      (h.nightShiftHours || 0),
-  );
-  const ordinaryPay = round2(
-    (e.base || 0) + (e.afternoon || 0) + (e.night || 0),
-  );
+  // "Ordinary" is base-rate hours only: afternoon/night shifts are separate
+  // categories with their own columns (and QuickBooks pay-type rows), so
+  // including them here would double-count them.
+  const ordinaryHours = round2(h.baseHours || 0);
+  const ordinaryPay = round2(e.base || 0);
   const ote = round2(
     (e.base || 0) +
       (e.afternoon || 0) +

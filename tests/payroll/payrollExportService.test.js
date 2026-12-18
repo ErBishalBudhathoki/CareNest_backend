@@ -235,6 +235,31 @@ describe('payrollExportService.buildPayrollRows', () => {
     expect(csv).not.toContain('TOTAL');
   });
 
+  test('QuickBooks row amounts sum to gross pay (no afternoon/night double count)', async () => {
+    const shifts = [
+      shift('2026-12-14T09:00:00', '2026-12-14T17:30:00'), // base 8h
+      shift('2026-12-15T12:00:00', '2026-12-15T20:30:00'), // afternoon 8h
+      shift('2026-12-16T22:00:00', '2026-12-17T06:00:00', { breakDuration: 0 }), // night 8h
+    ];
+    const rows = await buildPayrollRows({
+      ...baseOptions,
+      employees: [permEmployee],
+      shiftsByEmail: { 'perm@example.com': shifts },
+      allFyShiftsByEmail: { 'perm@example.com': shifts },
+    });
+    const row = rows[0];
+    expect(row.ordinaryHours).toBe(8);
+    expect(row.afternoonHours).toBe(8);
+    expect(row.nightHours).toBe(8);
+    const csv = toQuickBooksCsv(rows);
+    const lines = csv.trim().split('\r\n').slice(1);
+    const total = lines.reduce((sum, line) => sum + Number(line.split(',').pop()), 0);
+    expect(total).toBeCloseTo(row.grossPay, 2);
+    expect(lines.some((l) => l.includes(',Regular,'))).toBe(true);
+    expect(lines.some((l) => l.includes(',Afternoon Shift,'))).toBe(true);
+    expect(lines.some((l) => l.includes(',Night Shift,'))).toBe(true);
+  });
+
   test('QuickBooks CSV includes allowance lines with blank hours/rate', () => {
     const csv = toQuickBooksCsv([
       {
