@@ -39,6 +39,7 @@ const { errorTrackingMiddleware } = require('./middleware/errorTracking');
 const { systemHealthMiddleware } = require('./middleware/systemHealth');
 const { requestLogger, securityLogger } = require('./middleware/requestLogger');
 const { apiSecurityGate } = require('./middleware/apiSecurityGate');
+const restorePiiSegments = require('./middleware/piiSegmentRestore');
 const { subscriptionGate } = require('./middleware/billing/subscriptionGate');
 const responseCache = require('./middleware/responseCache');
 const { withSharedStore } = require('./middleware/rateLimitStore');
@@ -62,6 +63,10 @@ const app = express();
 // and increment the value for each additional hop.
 const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS || '1', 10);
 app.set('trust proxy', Number.isNaN(trustProxyHops) ? 1 : trustProxyHops);
+
+// Restore PII placeholders moved out of URLs into the X-Pii-Segments header
+// (before any route matching; see middleware/piiSegmentRestore.js).
+app.use(restorePiiSegments);
 
 // Security middleware - must be first
 app.use(helmet({
