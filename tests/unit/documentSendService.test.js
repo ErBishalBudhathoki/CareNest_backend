@@ -26,6 +26,11 @@ jest.mock('../../models/Client', () => ({
   findOne: (...args) => mockClientFindOne(...args),
 }));
 
+const mockOrgFindById = jest.fn();
+jest.mock('../../models/Organization', () => ({
+  findById: (...args) => mockOrgFindById(...args),
+}));
+
 const mockPayslipFindOne = jest.fn();
 const mockPayslipUpdateOne = jest.fn().mockResolvedValue({ modifiedCount: 1 });
 jest.mock('../../models/Payslip', () => ({
@@ -90,6 +95,7 @@ const invoiceDoc = {
 describe('documentSendService.sendDocument', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockOrgFindById.mockReturnValue(lean({ name: 'Care Co', tradingName: '' }));
     mockInvoiceFindOne.mockReturnValue(lean(invoiceDoc));
     mockClientFindOne.mockReturnValue(
       lean({

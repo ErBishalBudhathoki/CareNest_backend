@@ -10,17 +10,24 @@
  * is deduplicated through the invoiceEmailDeliveryLog ledger, and the source
  * document is stamped with the send audit trail only after SMTP accepted the
  * message.
+ *
+ * Email bodies come from the organisation-agnostic default templates in
+ * `documentEmailTemplates.js`; the only organisation data rendered is the
+ * sending organisation's own name (loaded from its own record), never data
+ * from another tenant.
  */
 
 const crypto = require('crypto');
 const { Invoice } = require('../models/Invoice');
 const Client = require('../models/Client');
+const Organization = require('../models/Organization');
 const Payslip = require('../models/Payslip');
 const PayrollExport = require('../models/PayrollExport');
 const ClaimBatch = require('../models/ClaimBatch');
 const orgMailService = require('./orgMailService');
 const deliveryLog = require('./invoiceEmailDeliveryLog');
 const billingRoutingService = require('./billingRoutingService');
+const { renderDocumentEmail } = require('./documentEmailTemplates');
 const logger = require('../config/logger');
 
 const ALLOWED_TYPES = [
@@ -46,19 +53,6 @@ function normalizeEmail(value) {
 
 function isValidEmail(value) {
   return EMAIL_RE.test(normalizeEmail(value));
-}
-
-function escapeHtml(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function round2(value) {
-  return Math.round((Number(value) || 0) * 100) / 100;
 }
 
 function formatMoney(value) {
@@ -112,41 +106,6 @@ function attachmentError(buffer) {
     );
   }
   return null;
-}
-
-function buildEmailHtml({ title, intro, rows = [], note, attachmentName }) {
-  const rowHtml = rows
-    .filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')
-    .map(
-      ([label, value]) =>
-        `<tr><td style="padding:6px 10px;color:#555;border:1px solid #ddd;">${escapeHtml(label)}</td>` +
-        `<td style="padding:6px 10px;border:1px solid #ddd;"><strong>${escapeHtml(value)}</strong></td></tr>`,
-    )
-    .join('');
-  const noteHtml = note
-    ? `<p style="margin:16px 0 0;padding:12px;background:#f5f5f5;border-left:3px solid #f2b705;">${escapeHtml(note)}</p>`
-    : '';
-  return `
-    <div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;line-height:1.45;">
-      <h2 style="margin:0 0 8px;">${escapeHtml(title)}</h2>
-      <p style="margin:0 0 16px;">${escapeHtml(intro)}</p>
-      ${rowHtml ? `<table style="border-collapse:collapse;margin:0 0 16px;">${rowHtml}</table>` : ''}
-      ${noteHtml}
-      <p style="margin:16px 0 0;">The document is attached as <strong>${escapeHtml(attachmentName)}</strong>.</p>
-    </div>
-  `.trim();
-}
-
-function buildEmailText({ title, intro, rows = [], note, attachmentName }) {
-  const lines = [title, '', intro];
-  for (const [label, value] of rows) {
-    if (value !== undefined && value !== null && String(value).trim() !== '') {
-      lines.push(`${label}: ${value}`);
-    }
-  }
-  if (note) lines.push('', note);
-  lines.push('', `Attached: ${attachmentName}`);
-  return lines.join('\n');
 }
 
 async function resolveInvoiceRecipient(invoice, client) {
@@ -264,19 +223,20 @@ async function buildInvoiceDocument({ organizationId, documentId, body }) {
     document: {
       type: 'invoice',
       documentId: String(invoice._id),
-      title: `Invoice ${invoiceNumber}`,
-      intro: `Please find invoice ${invoiceNumber}${clientName ? ` for ${clientName}` : ''} attached.`,
-      subject:
-        String(body.subject || '').trim() ||
-        `Invoice ${invoiceNumber}${clientName ? ` for ${clientName}` : ''}`,
-      rows: [
-        ['Invoice number', invoiceNumber],
-        ['Client', clientName],
-        ['Billing period', periodText],
-        ['Total amount', formatMoney(total)],
-        ['Due date', invoice.financialSummary?.dueDate ? formatDate(invoice.financialSummary.dueDate) : ''],
-        ['Funding', fundingLabel],
-      ],
+      data: {
+        invoiceNumber,
+        clientName,
+        periodText,
+        totalText: formatMoney(total),
+        dueDateText: invoice.financialSummary?.dueDate
+          ? formatDate(invoice.financialSummary.dueDate)
+          : '',
+        fundingLabel,
+      },
+      overrides: {
+        subject: body.subject,
+        intro: body.intro,
+      },
       buffer: pdfBuffer,
       extension: 'pdf',
       fallbackFileName: `invoice_${invoiceNumber}`,
@@ -335,17 +295,18 @@ async function buildPayslipDocument({ organizationId, documentId, body }) {
     document: {
       type: 'payslip',
       documentId: String(payslip._id),
-      title: `Payslip ${periodText}`,
-      intro: `Please find your payslip for ${periodText} attached.`,
-      subject: String(body.subject || '').trim() || `Payslip ${periodText} - ${employeeName}`,
-      rows: [
-        ['Employee', employeeName],
-        ['Pay period', periodText],
-        ['Pay date', formatDate(payslip.payDate)],
-        ['Gross pay', formatMoney(payslip.grossPay)],
-        ['PAYG tax', formatMoney(payslip.paygTax)],
-        ['Net pay', formatMoney(payslip.netPay)],
-      ],
+      data: {
+        employeeName,
+        periodText,
+        payDateText: formatDate(payslip.payDate),
+        grossText: formatMoney(payslip.grossPay),
+        taxText: formatMoney(payslip.paygTax),
+        netText: formatMoney(payslip.netPay),
+      },
+      overrides: {
+        subject: body.subject,
+        intro: body.intro,
+      },
       buffer,
       extension: 'pdf',
       fallbackFileName: `payslip_${(payslip.periodKey || periodText).replace(/[^A-Za-z0-9_-]+/g, '_')}`,
@@ -390,18 +351,25 @@ async function buildPayrollExportDocument({ organizationId, documentId, body, us
     document: {
       type: 'payroll_export',
       documentId: String(record._id),
-      title: `Payroll export ${periodText}`,
-      intro: `Please find the payroll export for ${periodText} attached.`,
-      subject: String(body.subject || '').trim() || `Payroll export ${periodText}`,
-      rows: [
-        ['Period', periodText],
-        ['Pay frequency', record.payFrequency || ''],
-        ['Pay date', record.payDate || ''],
-        ['Format', record.format || 'standard'],
-        ['Employees', record.summary?.employees ?? record.totals?.employees ?? ''],
-        ['Total gross pay', record.summary?.totalGrossPay != null ? formatMoney(record.summary.totalGrossPay) : ''],
-        ['Total net pay', record.summary?.totalNetPay != null ? formatMoney(record.summary.totalNetPay) : ''],
-      ],
+      data: {
+        periodText,
+        payFrequency: record.payFrequency || '',
+        payDate: record.payDate || '',
+        format: record.format || 'standard',
+        employees: record.summary?.employees ?? record.totals?.employees ?? '',
+        totalGrossText:
+          record.summary?.totalGrossPay != null
+            ? formatMoney(record.summary.totalGrossPay)
+            : '',
+        totalNetText:
+          record.summary?.totalNetPay != null
+            ? formatMoney(record.summary.totalNetPay)
+            : '',
+      },
+      overrides: {
+        subject: body.subject,
+        intro: body.intro,
+      },
       buffer,
       extension: 'csv',
       fallbackFileName: (record.filename || `payroll_export_${record.periodStart}_${record.periodEnd}`).replace(/\.csv$/i, ''),
@@ -435,18 +403,18 @@ async function buildClaimBatchDocument({ organizationId, documentId, body, userE
     document: {
       type: 'claim_batch',
       documentId: String(batch._id),
-      title: `NDIS claim batch ${batchLabel}`,
-      intro: `Please find the NDIS Bulk Payment Request CSV for batch ${batchLabel}${periodText ? ` (${periodText})` : ''} attached.`,
-      subject:
-        String(body.subject || '').trim() ||
-        `NDIS claim batch ${batchLabel}${periodText ? ` (${periodText})` : ''}`,
-      rows: [
-        ['Batch', batchLabel],
-        ['Period', periodText],
-        ['Claim lines', batch.totals?.lines ?? ''],
-        ['Total amount', batch.totals?.amount != null ? formatMoney(batch.totals.amount) : ''],
-        ['Registration number', batch.registrationNumber || ''],
-      ],
+      data: {
+        batchLabel,
+        periodText,
+        lines: batch.totals?.lines ?? '',
+        totalText:
+          batch.totals?.amount != null ? formatMoney(batch.totals.amount) : '',
+        registrationNumber: batch.registrationNumber || '',
+      },
+      overrides: {
+        subject: body.subject,
+        intro: body.intro,
+      },
       buffer,
       extension: 'csv',
       fallbackFileName: `claim_batch_${batchLabel}`,
@@ -469,16 +437,15 @@ function buildTimesheetDocument({ body, userEmail }) {
     document: {
       type: 'timesheet',
       documentId: String(body.documentId || ''),
-      title: `Timesheet ${periodText}`.trim(),
-      intro: `Please find the timesheet${employeeName ? ` for ${employeeName}` : ''}${periodText ? ` (${periodText})` : ''} attached.`,
-      subject:
-        String(body.subject || '').trim() ||
-        `Timesheet${periodText ? ` ${periodText}` : ''}${employeeName ? ` - ${employeeName}` : ''}`,
-      rows: [
-        ['Employee', employeeName],
-        ['Period', periodText],
-        ['Total hours', meta.totalHours != null ? String(meta.totalHours) : ''],
-      ],
+      data: {
+        employeeName,
+        periodText,
+        totalHours: meta.totalHours != null ? String(meta.totalHours) : '',
+      },
+      overrides: {
+        subject: body.subject,
+        intro: body.intro,
+      },
       buffer,
       extension: 'pdf',
       fallbackFileName: `timesheet${periodText ? `_${periodText.replace(/[^A-Za-z0-9_-]+/g, '_')}` : ''}`,
@@ -496,25 +463,43 @@ function buildGenericDocument({ body }) {
   if (!subject) {
     return { error: fail(400, 'SUBJECT_REQUIRED', 'A subject is required for a generic document.') };
   }
+  const rows = Array.isArray(body.rows)
+    ? body.rows
+        .filter((row) => Array.isArray(row) && row.length === 2)
+        .slice(0, 20)
+        .map(([label, value]) => [String(label), String(value)])
+    : [];
   return {
     document: {
       type: 'generic',
       documentId: String(body.documentId || ''),
-      title: subject,
-      intro: String(body.intro || '').trim() || 'Please find the requested document attached.',
-      subject,
-      rows: Array.isArray(body.rows)
-        ? body.rows
-            .filter((row) => Array.isArray(row) && row.length === 2)
-            .slice(0, 20)
-            .map(([label, value]) => [String(label), String(value)])
-        : [],
+      data: {
+        subject,
+        intro: body.intro,
+        rows,
+      },
+      overrides: {
+        subject,
+        intro: body.intro,
+        rows,
+      },
       buffer,
       extension: requestedExt,
       fallbackFileName: 'document',
       resolvedRecipient: null,
     },
   };
+}
+
+async function resolveOrganizationName(organizationId) {
+  try {
+    const org = await Organization.findById(organizationId)
+      .select('name tradingName')
+      .lean();
+    return String(org?.tradingName || org?.name || '').trim();
+  } catch (_) {
+    return '';
+  }
 }
 
 async function sendDocument({
@@ -627,19 +612,14 @@ async function sendDocument({
     const contentType = extension === 'csv' ? 'text/csv' : 'application/pdf';
 
     const note = String(message || '').trim();
-    const html = buildEmailHtml({
-      title: doc.title,
-      intro: doc.intro,
-      rows: doc.rows,
+    const organizationName = await resolveOrganizationName(organizationId);
+    const email = renderDocumentEmail({
+      type: normalizedType,
+      data: doc.data || {},
+      organizationName,
       note,
       attachmentName: resolvedFileName,
-    });
-    const text = buildEmailText({
-      title: doc.title,
-      intro: doc.intro,
-      rows: doc.rows,
-      note,
-      attachmentName: resolvedFileName,
+      overrides: doc.overrides || {},
     });
 
     const deliveryKey = crypto
@@ -659,7 +639,7 @@ async function sendDocument({
           sentTo: recipient.email,
           recipientName: recipient.name || '',
           recipientType: recipient.recipientType || '',
-          subject: doc.subject,
+          subject: email.subject,
           fileName: resolvedFileName,
           sizeBytes: doc.buffer.length,
           messageId: claim.messageId || null,
@@ -675,9 +655,9 @@ async function sendDocument({
         organizationId: String(organizationId),
         userEmail: normalizeEmail(userEmail) || null,
         to: recipient.email,
-        subject: doc.subject,
-        html,
-        text,
+        subject: email.subject,
+        html: email.html,
+        text: email.text,
         attachments: [
           {
             filename: resolvedFileName,
@@ -741,7 +721,7 @@ async function sendDocument({
         sentTo: recipient.email,
         recipientName: recipient.name || '',
         recipientType: recipient.recipientType || '',
-        subject: doc.subject,
+        subject: email.subject,
         fileName: resolvedFileName,
         sizeBytes: doc.buffer.length,
         messageId,
@@ -768,8 +748,6 @@ module.exports = {
   _internal: {
     sanitizeFileName,
     decodeBase64,
-    buildEmailHtml,
-    buildEmailText,
     resolveInvoiceRecipient,
     isValidEmail,
   },
