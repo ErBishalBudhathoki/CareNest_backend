@@ -294,6 +294,31 @@ describe('invoicingEmailController.sendInvoiceEmail', () => {
     expect(res.status).toHaveBeenCalledWith(200);
   });
 
+  test('works when passed unbound as an Express route handler', async () => {
+    mockResolveOrgMail.mockResolvedValue({
+      email: 'org.mailbox@gmail.com',
+      password: 'app-password',
+    });
+    const res = mockRes();
+    const handler = controller.sendInvoiceEmail;
+    await handler(
+      {
+        organizationContext: { organizationId: 'org1' },
+        user: { email: 'admin@example.com' },
+        body: {
+          userEmail: 'admin@example.com',
+          recipientEmail: 'client@example.com',
+          subject: 'Invoice',
+          pdfBase64,
+          fileName: 'invoice.pdf',
+        },
+      },
+      res,
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(mockStartWorkflow).toHaveBeenCalledTimes(1);
+  });
+
   test('rejects a missing PDF payload', async () => {
     mockResolveOrgMail.mockResolvedValue({ email: 'a@gmail.com', password: 'x' });
     const res = mockRes();

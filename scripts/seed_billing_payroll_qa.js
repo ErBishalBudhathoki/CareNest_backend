@@ -360,6 +360,12 @@ async function seedRegisteredOrg() {
         'ndisRegistration.registrationNumber': '93940595',
         abn: '53004085616',
         address: { street: '1 QA Lane', city: 'Sydney', state: 'NSW', postcode: '2000', country: 'Australia' },
+        contactDetails: {
+          phone: '0400000001',
+          email: QA_ADMIN_EMAIL,
+          website: 'https://qa.example.com',
+          emailVerified: true,
+        },
         updatedAt: new Date(),
       },
     },
@@ -496,6 +502,15 @@ async function seedRegisteredOrg() {
     { upsert: true },
   );
   console.log('  pricing settings: fallbackBaseRate 70');
+
+  // Drop any cached org details so the app sees the seeded contact details
+  // (issuer email/phone are required when saving generated invoices).
+  try {
+    const organizationService = require('../services/organizationService');
+    await organizationService.invalidateOrganizationCache(orgId);
+  } catch (cacheErr) {
+    console.warn('  org cache invalidation skipped:', cacheErr.message);
+  }
 
   const bandSet = await findModifierBandSet();
   if (!bandSet) throw new Error('Catalogue has no complete modifier-category band set');

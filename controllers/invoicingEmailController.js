@@ -17,6 +17,7 @@ class InvoicingEmailController {
     this.getInvoicingEmailDetails = this.getInvoicingEmailDetails.bind(this);
     this.checkInvoicingEmailKey = this.checkInvoicingEmailKey.bind(this);
     this.getEmailDetailToSendEmail = this.getEmailDetailToSendEmail.bind(this);
+    this.sendInvoiceEmail = this.sendInvoiceEmail.bind(this);
   }
 
   _normalizeEmail(value) {
