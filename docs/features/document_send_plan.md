@@ -201,3 +201,27 @@ Also fix `POST /api/invoices/:invoiceId/share`: `shareMethod: 'email'` delegates
 
 ### Design-hook suppression
 - `overused-font` finding for `Arial` in the transactional email HTML template was suppressed (user approved) via `impeccable hooks ignore-value overused-font "Arial"` (system-safe stack for email clients, not an app UI surface).
+
+---
+
+## Addendum 2 — org-owned mailbox only, app-password whitespace, state refresh (2026-12-20)
+
+### Email source of truth
+- Removed the temporary env-mailbox shortcut from the QA seed. Document emails always use the organisation's own Email Settings (`InvoicingEmailDetail` + `InvoicingEmailKey`), resolved by `orgMailService` for the sending organisation; no `OWNER_EMAIL`/`ADMIN_EMAIL`/`APP_PASSWORD` env references remain in the seed or document send path. The app-email (listmonk) flows for auth/onboarding/notifications are untouched.
+- Seed now **preserves an existing active Email Settings record** and only bootstraps random placeholder credentials when none exist (`SEED_RESET_EMAIL=1` forces a reset). Verified: re-running the seed kept the admin-configured mailbox.
+
+### Gmail app-password whitespace
+- Gmail shows app passwords as `abcd efgh ijkl mnop`; SMTP expects 16 characters without whitespace.
+- Server: `orgMailService.resolveOrgMailCredentials` strips all whitespace from the decrypted app password (fixes already-saved spaced passwords, and applies to every org-mail transport: document send, SIL dispatch, quote emails, Temporal invoice email).
+- Client: `ApiMethod.addUpdateInvoicingEmailDetail` strips whitespace before encrypting new saves.
+
+### Email Settings refresh state fix
+- `InvoicingEmailView` now stores its details future and re-fetches after returning from the update form (plus refreshes the shared `invoicingEmailSetupProvider` gate state), so updated details appear immediately without leaving and reopening the screen.
+- `openEmailSettingsFlow` also refreshes the gate state on return. Widget test: `test/app/features/invoice/invoice_email_view_refresh_test.dart`.
+
+### Real delivery verification
+- Admin configured `pratikshatiwaricareservice@gmail.com` + new app password in the app's Email Settings (password contained spaces).
+- Real invoice send from Invoice List → Send invoice (`INVVPM6210FL`, 5.7 KB PDF): **SENT** — "Emailed to pratikshatiwaricareservice@gmail.com."
+- Re-sending the same invoice to the same recipient: **ALREADY SENT** (delivery-ledger dedupe; not sent twice).
+- Real payslip send (device-rendered PDF, 5.3 KB): **SENT** to the same mailbox.
+- Backend unit suite: 1575 passed; new `tests/unit/orgMailService.test.js` covers whitespace stripping, normal passwords, missing key/detail and bad ciphertext.
