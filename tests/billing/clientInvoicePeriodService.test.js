@@ -378,6 +378,7 @@ describe('clientInvoicePeriodService.generatePeriodInvoices', () => {
     expect(line.supportItemNumber).toBe('04_013_0107_1_1');
     expect(line.unitPrice).toBe(140);
     expect(line.pricingMetadata.timeBand).toBe('Saturday');
+    expect(line.date.toISOString()).toBe('2026-12-19T00:00:00.000Z');
     expect(result.invoices[0].totalAmount).toBe(560);
   });
 
@@ -426,6 +427,10 @@ describe('clientInvoicePeriodService.generatePeriodInvoices', () => {
     expect(lines[1].supportItemNumber).toBe('04_002_0107_1_1');
     expect(lines[1].quantity).toBe(6);
     expect(lines[1].unitPrice).toBe(80);
+    // Line dates are the Sydney calendar dates of each segment, not the UTC
+    // instant of midnight Sydney (which is the previous day).
+    expect(lines[0].date.toISOString()).toBe('2026-12-15T00:00:00.000Z');
+    expect(lines[1].date.toISOString()).toBe('2026-12-16T00:00:00.000Z');
     expect(result.invoices[0].totalAmount).toBe(660);
   });
 

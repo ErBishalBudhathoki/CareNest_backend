@@ -310,7 +310,10 @@ async function priceSegment({
   overrideReason,
   warnings,
 }) {
-  const serviceDate = segment.start;
+  // The service day is the Sydney calendar date of the segment (NDIS claims
+  // and BPR export read the UTC calendar day of line.date, so it must be the
+  // local service date, not the UTC instant of midnight Sydney).
+  const serviceDate = new Date(`${segment.date}T00:00:00.000Z`);
 
   let pricing = null;
   try {
@@ -575,7 +578,7 @@ async function buildLineItemsForShift({
   for (const segment of segments) {
     const resolved = await resolveBandItem(baseNumber, segment.band, {
       providerType,
-      serviceDate: segment.start,
+      serviceDate: new Date(`${segment.date}T00:00:00.000Z`),
       cache,
     });
     if (!resolved.item) {
