@@ -227,6 +227,101 @@ class OnboardingController {
         const result = await OnboardingService.checkProbationPeriods();
         res.json({ success: true, data: result });
     });
+    static _adminOrgId(req) {
+        return (
+            req.headers['x-organization-id'] ||
+            req.user?.lastActiveOrganizationId ||
+            req.user?.organizationId ||
+            null
+        );
+    }
+
+    static _sanitizeSuperannuationPayload(body = {}) {
+        const allowed = [
+            'fundType',
+            'fundName',
+            'fundAbn',
+            'usi',
+            'memberNumber',
+            'employeeName',
+            'smsfEsa',
+            'smsfBsb',
+            'smsfAccountNumber',
+            'skipped',
+        ];
+        const data = {};
+        for (const key of allowed) {
+            if (body[key] !== undefined) data[key] = body[key];
+        }
+        return data;
+    }
+
+    /**
+     * Admin: read an employee's superannuation details (organisation-scoped).
+     */
+    static getEmployeeSuperannuation = catchAsync(async (req, res) => {
+        const orgId = OnboardingController._adminOrgId(req);
+        if (!orgId) {
+            return res.status(400).json({ success: false, message: 'Organization context is required' });
+        }
+        const { userId } = req.params;
+        const User = require('../models/User');
+        const user = await User.findOne({
+            _id: userId,
+            organizationId: String(orgId),
+        }).select('_id email firstName lastName role employmentType').lean();
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'Employee not found in this organization' });
+        }
+        const record = await OnboardingService.getOnboardingStatus(user._id, orgId);
+        const superStep = record?.steps?.superannuation || {};
+        return res.json({
+            success: true,
+            data: {
+                userId: String(user._id),
+                email: user.email || '',
+                firstName: user.firstName || '',
+                lastName: user.lastName || '',
+                role: user.role || '',
+                superannuation: superStep,
+            },
+        });
+    });
+
+    /**
+     * Admin: update an employee's superannuation details (organisation-scoped).
+     */
+    static updateEmployeeSuperannuation = catchAsync(async (req, res) => {
+        const orgId = OnboardingController._adminOrgId(req);
+        if (!orgId) {
+            return res.status(400).json({ success: false, message: 'Organization context is required' });
+        }
+        const { userId } = req.params;
+        const User = require('../models/User');
+        const user = await User.findOne({
+            _id: userId,
+            organizationId: String(orgId),
+        }).select('_id').lean();
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'Employee not found in this organization' });
+        }
+        const data = OnboardingController._sanitizeSuperannuationPayload(req.body || {});
+        // Ensure the record exists (org-scoped) before updating the step.
+        await OnboardingService.getOnboardingStatus(user._id, orgId);
+        const updated = await OnboardingService.updateStep(user._id, 'superannuation', data);
+        logger.business('Employee Superannuation Updated', {
+            event: 'employee_superannuation_updated',
+            userId: String(user._id),
+            organizationId: String(orgId),
+            updatedBy: req.user?.email || '',
+            timestamp: new Date().toISOString(),
+        });
+        return res.json({
+            success: true,
+            code: 'STEP_UPDATED',
+            data: { superannuation: updated?.steps?.superannuation || {} },
+        });
+    });
 }
 
 module.exports = OnboardingController;

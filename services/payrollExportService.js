@@ -214,6 +214,16 @@ async function computePeriod(employee, shifts, holidaySet, periodLabel) {
       overtimeFirst2h: round2(e.overtimeFirst2h),
       overtimeAfter2h: round2(e.overtimeAfter2h),
     },
+    // Ordinary hours that accrue leave: penalty-rate ordinary hours count;
+    // overtime and sleepover do not.
+    accrualHours: round2(
+      (h.baseHours || 0) +
+        (h.afternoonShiftHours || 0) +
+        (h.nightShiftHours || 0) +
+        (h.saturdayHours || 0) +
+        (h.sundayHours || 0) +
+        (h.publicHolidayHours || 0),
+    ),
     hours: {
       afternoon: round2(h.afternoonShiftHours),
       night: round2(h.nightShiftHours),
@@ -265,6 +275,45 @@ function prorateLeaveHours(entry, periodStart, periodEnd) {
   const overlapDays = Math.floor((overlapEnd - overlapStart) / dayMs) + 1;
   if (totalDays <= 0 || overlapDays >= totalDays) return round2(total);
   return round2((total * overlapDays) / totalDays);
+}
+
+function isCasualEmployee(employee = {}) {
+  return String(employee?.employmentType || '').toLowerCase().includes('casual');
+}
+
+/**
+ * SCHADS cl.31.2: an employee qualifies for a 5th week of annual leave when
+ * they work more than 4 ordinary hours on 10 or more weekends in their leave
+ * year (overtime and sleepover shifts excluded). Approximated over the shifts
+ * supplied (the financial-year window used for payroll).
+ */
+function isSevenDayShiftWorker(shifts = []) {
+  const hoursByWeekendDate = new Map();
+  for (const shift of Array.isArray(shifts) ? shifts : []) {
+    if (!shift) continue;
+    if (String(shift.shiftType || '').toLowerCase() === 'sleepover') continue;
+    const dateKey = shiftDateKey(shift);
+    if (!dateKey) continue;
+    const [y, m, d] = dateKey.split('-').map(Number);
+    if (!y || !m || !d) continue;
+    const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    if (weekday !== 0 && weekday !== 6) continue;
+    const start = shift.startTime ? new Date(shift.startTime) : null;
+    const end = shift.endTime ? new Date(shift.endTime) : null;
+    let hours = 0;
+    if (start && end && !Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end > start) {
+      hours = (end.getTime() - start.getTime()) / 3600000 - breakMinutes(shift) / 60;
+    } else {
+      hours = Number(shift.totalHours) || 0;
+    }
+    if (hours <= 0) continue;
+    hoursByWeekendDate.set(dateKey, (hoursByWeekendDate.get(dateKey) || 0) + hours);
+  }
+  let qualifyingWeekends = 0;
+  for (const hours of hoursByWeekendDate.values()) {
+    if (hours > 4) qualifyingWeekends += 1;
+  }
+  return qualifyingWeekends >= 10;
 }
 
 function leaveTotals(requests = [], periodStart = null, periodEnd = null) {
@@ -378,7 +427,22 @@ async function buildPayrollRows({
     const netPay = round2(period.grossPay - paygTax);
     const leaveTaken = leaveTotals(leaveTakenByUserId[employeeId] || [], periodStart, periodEnd);
     const balances = balanceTotals(leaveBalancesByUserId[employeeId] || []);
-    const accrual = period.data.leaveAccrual || {};
+    // Hours-worked accrual: ordinary hours worked in the period plus paid
+    // leave taken (paid leave counts as ordinary hours for accrual). Casual
+    // employees accrue no paid leave; qualifying SCHADS 7-day shift workers
+    // accrue 5 weeks of annual leave per year instead of 4.
+    const isCasual = isCasualEmployee(employee);
+    const isShiftWorker =
+      Boolean(employee.sevenDayShiftWorker || employee.shiftWorker) ||
+      isSevenDayShiftWorker(allFyShiftsByEmail[email] || shifts);
+    const accrualBasis = round2(
+      (period.accrualHours || 0) + leaveTaken.annual + leaveTaken.personal,
+    );
+    const accrual = advancedPayrollService.calculateLeaveAccrual(
+      accrualBasis,
+      period.baseRate,
+      { isCasual, isShiftWorker },
+    );
 
     // YTD: bucket financial-year-to-date shifts into pay periods anchored at
     // the FY start, compute each bucket's gross/OTE, then withhold per bucket.
@@ -863,5 +927,7 @@ module.exports._internal = {
   balanceTotals,
   normalizeLeaveCategory,
   prorateLeaveHours,
+  isCasualEmployee,
+  isSevenDayShiftWorker,
   taxFreeThresholdClaimed,
 };

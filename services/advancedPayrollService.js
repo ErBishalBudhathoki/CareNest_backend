@@ -150,6 +150,14 @@ class AdvancedPayrollService {
     return {
       baseRate,
       isCasual,
+      // SCHADS 5th week of annual leave: an explicit flag can mark a 7-day
+      // shift worker; otherwise callers detect it from the weekend-hours test.
+      isShiftWorker: Boolean(
+        award.sevenDayShiftWorker ||
+          award.shiftWorker ||
+          employee.sevenDayShiftWorker ||
+          employee.shiftWorker,
+      ),
       employmentType: employmentTypeRaw || 'full_time',
       categoryRates,
       multipliers: {
@@ -425,9 +433,14 @@ class AdvancedPayrollService {
         baseAmount: this._round(baseAmount),
         penalties,
         allowances,
-        leaveAccrual: this.calculateLeaveAccrual(baseHours, baseRate, {
-          isCasual: Boolean(profile.isCasual),
-        }),
+        leaveAccrual: this.calculateLeaveAccrual(
+          this._accrualHoursFromAggregate(hours),
+          baseRate,
+          {
+            isCasual: Boolean(profile.isCasual),
+            isShiftWorker: Boolean(profile.isShiftWorker),
+          },
+        ),
         taxAndSuper,
         grossPay: this._round(grossPay),
         netPay: this._round(grossPay - taxAndSuper.tax),
@@ -562,9 +575,21 @@ class AdvancedPayrollService {
         penalties,
         weeklyOvertime: weeklyOvertime || null,
         allowances,
-        leaveAccrual: this.calculateLeaveAccrual(baseHours, profile.baseRate, {
-          isCasual: Boolean(profile.isCasual),
-        }),
+        leaveAccrual: this.calculateLeaveAccrual(
+          // Ordinary hours for leave accrual include penalty-rate ordinary
+          // hours (afternoon/night/weekend/public holiday); overtime is excluded.
+          totals.baseHours +
+            totals.afternoonShiftHours +
+            totals.nightShiftHours +
+            totals.saturdayHours +
+            totals.sundayHours +
+            totals.publicHolidayHours,
+          profile.baseRate,
+          {
+            isCasual: Boolean(profile.isCasual),
+            isShiftWorker: Boolean(profile.isShiftWorker),
+          },
+        ),
         taxAndSuper,
         grossPay: this._round(grossPay),
         netPay: this._round(grossPay - taxAndSuper.tax),
@@ -573,9 +598,25 @@ class AdvancedPayrollService {
     };
   }
 
+  _accrualHoursFromAggregate(hours = {}) {
+    const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+    return (
+      n(hours.base) +
+      n(hours.regular) +
+      n(hours.afternoon) +
+      n(hours.night) +
+      n(hours.saturday) +
+      n(hours.sunday) +
+      n(hours.publicHoliday)
+    );
+  }
+
   calculateLeaveAccrual(hours, rate, options = {}) {
-    const annualLeaveRate = 0.0769; // 4 weeks per year
-    const sickLeaveRate = 0.0385; // 2 weeks per year
+    // NES: 4 weeks annual leave + 2 weeks (10 days) personal/carer's leave per
+    // year, accrued on ordinary hours worked. SCHADS cl.31.2 gives a 5th week
+    // of annual leave to qualifying 7-day shift workers.
+    const annualLeaveRate = (options.isShiftWorker ? 5 : 4) / 52;
+    const sickLeaveRate = 2 / 52;
 
     // Casual employees are paid a casual loading in lieu of paid leave.
     if (options.isCasual) {

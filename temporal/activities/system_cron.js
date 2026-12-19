@@ -110,45 +110,250 @@ async function processTrainingExpiryRemindersActivity() {
 }
 
 /**
- * Activity: Holiday balance accrual (monthly).
+ * Activity: Leave balance accrual (monthly, hours-worked).
  *
- * For every active LeaveBalance row, add the monthly accrual for its leave
- * type once per calendar month. Idempotent: if lastAccrualDate is already in
- * the current month the row is skipped, so re-runs do not double-credit.
- * Rates default to a conservative AU-style split and can be overridden via
- * env (HOURS are monthly accrual, not Annual Leave Entitlement):
- *   HOLIDAY_ANNUAL_ACCRUAL_HOURS (default 7.6)
- *   HOLIDAY_SICK_ACCRUAL_HOURS   (default 3.8)
+ * Replaces the old fixed monthly credit (7.6 annual / 3.8 sick hours for
+ * everyone). For the previous calendar month, accrues leave from ordinary
+ * hours worked + paid leave taken, per NES/SCHADS rules:
+ *   - casual employees accrue no paid leave (casual loading is in lieu);
+ *   - permanent employees: annual 4/52 (5/52 for SCHADS 7-day shift workers
+ *     meeting the 10-weekend test) and personal/carer's 2/52 (10 days/yr);
+ *   - overtime and sleepover hours are excluded (payroll engine breakdown);
+ *   - paid annual/personal leave taken counts as ordinary hours.
+ * Idempotent: a balance row already credited this calendar month is skipped.
  */
 async function processHolidayBalanceAccrualActivity() {
-  logger.info('[Temporal Activity] Starting holiday balance accrual...');
+  logger.info('[Temporal Activity] Starting hours-worked leave accrual...');
+  const round2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
   try {
-    const ANNUAL = Number(process.env.HOLIDAY_ANNUAL_ACCRUAL_HOURS || 7.6);
-    const SICK = Number(process.env.HOLIDAY_SICK_ACCRUAL_HOURS || 3.8);
-    const rates = { annual: ANNUAL, sick: SICK, personal: 0, longService: 0 };
+    const {
+      normalizeLeaveCategory,
+      prorateLeaveHours,
+      isSevenDayShiftWorker,
+    } = require('../../services/payrollExportService')._internal;
+    const advancedPayrollService = require('../../services/advancedPayrollService');
+    const holidayService = require('../../services/holidayService');
+    const WorkedTime = require('../../models/WorkedTime');
+    const Request = require('../../models/Request');
+    const LeaveRequest = require('../../models/LeaveRequest');
 
     const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const currentMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    // Accrue for the previous (complete) calendar month.
+    const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+    const periodEndExclusive = currentMonthStart;
+    const periodStartKey = periodStart.toISOString().slice(0, 10);
+    const periodEndKey = new Date(periodEndExclusive.getTime() - 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const breakMinutes = (shift) => {
+      const direct = Number(shift?.breakDuration);
+      if (Number.isFinite(direct) && direct > 0) return direct;
+      const raw = shift?.shiftBreak;
+      if (typeof raw === 'number') return raw > 0 ? raw : 0;
+      if (raw && typeof raw === 'object') {
+        const c = Number(raw.durationMinutes ?? raw.minutes ?? raw.totalMinutes);
+        if (Number.isFinite(c) && c > 0) return c;
+      }
+      if (typeof raw === 'string') {
+        const hm = raw.match(/^(\d{1,2}):(\d{2})$/);
+        if (hm) return Number(hm[1]) * 60 + Number(hm[2]);
+        if (/^\d+$/.test(raw)) return Number(raw);
+      }
+      return 0;
+    };
 
     const balances = await LeaveBalance.find({ isActive: true });
-    let credited = 0;
+    const byUser = new Map();
     for (const balance of balances) {
-      const rate = rates[balance.leaveType] || 0;
-      if (rate === 0) continue;
-      if (balance.lastAccrualDate && new Date(balance.lastAccrualDate) >= monthStart) continue;
-
-      balance.currentBalance += rate;
-      balance.accruedHours += rate;
-      balance.lastAccrualDate = now;
-      await balance.save();
-      credited++;
+      const key = String(balance.userId);
+      if (!byUser.has(key)) byUser.set(key, []);
+      byUser.get(key).push(balance);
     }
 
-    const result = { balancesScanned: balances.length, balancesCredited: credited, monthStart: monthStart.toISOString() };
-    logger.info('[Temporal Activity] Holiday balance accrual completed', result);
+    let credited = 0;
+    let skippedCasual = 0;
+    for (const [userId, rows] of byUser.entries()) {
+      const dueRows = rows.filter(
+        (row) => !(row.lastAccrualDate && new Date(row.lastAccrualDate) >= currentMonthStart),
+      );
+      if (dueRows.length === 0) continue;
+
+      let user = null;
+      try {
+        user = await User.findById(userId).lean();
+      } catch (_) {
+        user = null;
+      }
+      const markDone = async () => {
+        for (const row of dueRows) {
+          row.lastAccrualDate = now;
+          await row.save();
+        }
+      };
+      if (!user) {
+        await markDone();
+        continue;
+      }
+      if (String(user.employmentType || '').toLowerCase().includes('casual')) {
+        skippedCasual += 1;
+        await markDone();
+        continue;
+      }
+
+      const userEmail = String(user.email || '').toLowerCase();
+      const orgId = String(user.organizationId || '');
+      let shifts = [];
+      try {
+        shifts = await WorkedTime.find({
+          userEmail,
+          isActive: { $ne: false },
+          $or: [
+            { startTime: { $gte: periodStart, $lt: periodEndExclusive } },
+            { workDate: { $gte: periodStart, $lt: periodEndExclusive } },
+            { shiftDate: { $gte: periodStartKey, $lte: periodEndKey } },
+          ],
+        }).lean();
+      } catch (_) {
+        shifts = [];
+      }
+
+      let ordinaryHours = 0;
+      try {
+        const holidaySet = orgId
+          ? await holidayService.getHolidayDateKeys(orgId, {
+              startDate: periodStartKey,
+              endDate: periodEndKey,
+            })
+          : new Set();
+        const calc = await advancedPayrollService.calculatePayroll({
+          userId,
+          period: `${periodStartKey} to ${periodEndKey}`,
+          employee: user,
+          shifts: (shifts || []).map((shift) => ({
+            startTime: shift.startTime || shift.workDate || shift.shiftDate,
+            endTime: shift.endTime,
+            breakDuration: breakMinutes(shift),
+            shiftType: shift.shiftType,
+          })),
+          holidaySet,
+        });
+        if (calc && calc.success && calc.data && calc.data.hoursBreakdown) {
+          const h = calc.data.hoursBreakdown;
+          ordinaryHours =
+            (h.baseHours || 0) +
+            (h.afternoonShiftHours || 0) +
+            (h.nightShiftHours || 0) +
+            (h.saturdayHours || 0) +
+            (h.sundayHours || 0) +
+            (h.publicHolidayHours || 0);
+        }
+      } catch (_) {
+        ordinaryHours = 0;
+      }
+      if (ordinaryHours <= 0 && Array.isArray(shifts) && shifts.length > 0) {
+        // Fallback when the award engine cannot classify the shifts.
+        for (const shift of shifts) {
+          if (String(shift.shiftType || '').toLowerCase() === 'sleepover') continue;
+          const start = shift.startTime ? new Date(shift.startTime) : null;
+          const end = shift.endTime ? new Date(shift.endTime) : null;
+          if (start && end && !Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end > start) {
+            ordinaryHours += Math.max(0, (end.getTime() - start.getTime()) / 3600000 - breakMinutes(shift) / 60);
+          } else {
+            ordinaryHours += Number(shift.totalHours) || 0;
+          }
+        }
+      }
+
+      // Paid leave taken in the month counts as ordinary hours for accrual.
+      let paidLeaveHours = 0;
+      try {
+        const [timeOffRequests, legacyLeave] = await Promise.all([
+          Request.find({
+            organizationId: orgId,
+            type: 'TimeOff',
+            status: 'Approved',
+            userId: { $in: [userId, String(user._id)] },
+          }).lean(),
+          LeaveRequest.find({ userId: user._id, status: 'Approved' }).lean(),
+        ]);
+        const entries = [
+          ...(timeOffRequests || []).map((r) => ({
+            leaveType: r.details?.leaveType,
+            startDate: r.details?.startDate,
+            endDate: r.details?.endDate,
+            totalHours: r.details?.totalHours,
+          })),
+          ...(legacyLeave || []).map((r) => ({
+            leaveType: r.leaveType,
+            startDate: r.startDate,
+            endDate: r.endDate,
+            totalHours: r.totalHours,
+          })),
+        ];
+        for (const entry of entries) {
+          if (!normalizeLeaveCategory(entry.leaveType)) continue;
+          paidLeaveHours += prorateLeaveHours(entry, periodStartKey, periodEndKey);
+        }
+      } catch (_) {
+        paidLeaveHours = 0;
+      }
+
+      // SCHADS 5th week: trailing-12-month weekend-hours test (or explicit flag).
+      let isShiftWorker = Boolean(user.sevenDayShiftWorker || user.shiftWorker);
+      if (!isShiftWorker && userEmail) {
+        try {
+          const trailingStart = new Date(Date.UTC(now.getUTCFullYear() - 1, now.getUTCMonth(), 1));
+          const trailingShifts = await WorkedTime.find({
+            userEmail,
+            isActive: { $ne: false },
+            workDate: { $gte: trailingStart, $lt: periodEndExclusive },
+          }).lean();
+          isShiftWorker = isSevenDayShiftWorker(trailingShifts || []);
+        } catch (_) {
+          isShiftWorker = false;
+        }
+      }
+
+      const accrual = advancedPayrollService.calculateLeaveAccrual(
+        round2(ordinaryHours + paidLeaveHours),
+        Number(user.payRate) || 0,
+        { isCasual: false, isShiftWorker },
+      );
+
+      const annualRow = rows.find((row) => row.leaveType === 'annual');
+      const personalRow =
+        rows.find((row) => row.leaveType === 'personal') ||
+        rows.find((row) => row.leaveType === 'sick');
+
+      let applied = false;
+      if (annualRow && accrual.annualLeave.hours > 0) {
+        annualRow.currentBalance += accrual.annualLeave.hours;
+        annualRow.accruedHours += accrual.annualLeave.hours;
+        applied = true;
+      }
+      if (personalRow && accrual.sickLeave.hours > 0) {
+        personalRow.currentBalance += accrual.sickLeave.hours;
+        personalRow.accruedHours += accrual.sickLeave.hours;
+        applied = true;
+      }
+      await markDone();
+      if (applied) credited += 1;
+    }
+
+    const result = {
+      balancesScanned: balances.length,
+      balancesCredited: credited,
+      casualsSkipped: skippedCasual,
+      periodStart: periodStartKey,
+      periodEnd: periodEndKey,
+      monthStart: currentMonthStart.toISOString(),
+    };
+    logger.info('[Temporal Activity] Hours-worked leave accrual completed', result);
     return result;
   } catch (error) {
-    logger.error('[Temporal Activity] Holiday balance accrual failed', error);
+    logger.error('[Temporal Activity] Hours-worked leave accrual failed', error);
     throw error;
   }
 }

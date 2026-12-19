@@ -23,10 +23,7 @@ const strictLimiter = rateLimit({
 });
 
 // Validation
-const updateStepValidation = [
-  param('stepName').isIn(['personalDetails', 'bankDetails', 'taxDetails', 'superannuation']).withMessage('Invalid step name'),
-  body('currentStep').optional().isInt({ min: 1, max: 10 }).withMessage('Current step must be between 1 and 10'),
-  body('data').optional().isObject().withMessage('Data must be an object'),
+const superannuationFieldsValidation = [
   body('fundType').optional({ values: 'falsy' }).isIn(['apra', 'smsf']).withMessage('fundType must be apra or smsf'),
   body('fundAbn').optional({ values: 'falsy' }).trim().matches(/^[0-9]{11}$/).withMessage('Fund ABN must be 11 digits'),
   body('usi').optional({ values: 'falsy' }).trim().isLength({ max: 20 }).withMessage('USI is too long'),
@@ -34,6 +31,13 @@ const updateStepValidation = [
   body('smsfEsa').optional({ values: 'falsy' }).trim().isLength({ max: 20 }).withMessage('ESA is too long'),
   body('smsfBsb').optional({ values: 'falsy' }).trim().matches(/^[0-9]{6}$/).withMessage('SMSF BSB must be 6 digits'),
   body('smsfAccountNumber').optional({ values: 'falsy' }).trim().matches(/^[0-9]{1,9}$/).withMessage('SMSF account number must be up to 9 digits')
+];
+
+const updateStepValidation = [
+  param('stepName').isIn(['personalDetails', 'bankDetails', 'taxDetails', 'superannuation']).withMessage('Invalid step name'),
+  body('currentStep').optional().isInt({ min: 1, max: 10 }).withMessage('Current step must be between 1 and 10'),
+  body('data').optional().isObject().withMessage('Data must be an object'),
+  ...superannuationFieldsValidation
 ];
 
 const documentValidation = [
@@ -167,5 +171,33 @@ router.put('/admin/finalize/:userId', strictLimiter, requireAdmin, param('userId
  * @desc Trigger probation period check and reminders
  */
 router.post('/admin/check-probation', onboardingLimiter, requireAdmin, OnboardingController.checkProbationStatus);
+
+
+/**
+ * @route GET /api/onboarding/admin/superannuation/:userId
+ * @desc Admin: read an employee's superannuation details
+ */
+router.get(
+  '/admin/superannuation/:userId',
+  onboardingLimiter,
+  requireAdmin,
+  param('userId').isMongoId().withMessage('Invalid user ID'),
+  handleValidationErrors,
+  OnboardingController.getEmployeeSuperannuation
+);
+
+/**
+ * @route PUT /api/onboarding/admin/superannuation/:userId
+ * @desc Admin: update an employee's superannuation details
+ */
+router.put(
+  '/admin/superannuation/:userId',
+  strictLimiter,
+  requireAdmin,
+  param('userId').isMongoId().withMessage('Invalid user ID'),
+  superannuationFieldsValidation,
+  handleValidationErrors,
+  OnboardingController.updateEmployeeSuperannuation
+);
 
 module.exports = router;

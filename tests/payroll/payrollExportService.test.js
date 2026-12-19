@@ -172,7 +172,33 @@ describe('payrollExportService.buildPayrollRows', () => {
     // 6-day request overlaps 14-15 Dec (2 of 6 days) => 2 hours.
     expect(row.annualLeaveTaken).toBe(2);
     expect(row.personalLeaveTaken).toBe(7.6);
+    // Paid leave taken counts as ordinary hours for accrual: 9.6h basis.
+    expect(row.annualLeaveAccrued).toBe(0.74);
+    expect(row.personalLeaveAccrued).toBe(0.37);
   });
+
+  test('SCHADS 7-day shift worker accrues 5 weeks annual leave after 10 qualifying weekends', async () => {
+    // 10 Saturdays of 5 ordinary hours each (3 Oct 2026 is a Saturday).
+    const base = Date.UTC(2026, 9, 3);
+    const weekendShifts = Array.from({ length: 10 }, (_, i) => {
+      const key = new Date(base + i * 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      return shift(`${key}T09:00:00`, `${key}T14:00:00`, {
+        breakDuration: 0,
+        shiftDate: key,
+      });
+    });
+    const rows = await buildPayrollRows({
+      ...baseOptions,
+      employees: [permEmployee],
+      shiftsByEmail: { 'perm@example.com': weekendShifts.slice(0, 1) },
+      allFyShiftsByEmail: { 'perm@example.com': weekendShifts },
+    });
+    const row = rows[0];
+    // 5h ordinary in period * 5/52 annual, 5h * 2/52 personal.
+    expect(row.annualLeaveAccrued).toBe(0.48);
+    expect(row.personalLeaveAccrued).toBe(0.19);
+  });
+
 
   test('daily overtime beyond 8h is paid at 1.5x and flagged anomalies', async () => {
     const shifts = [
