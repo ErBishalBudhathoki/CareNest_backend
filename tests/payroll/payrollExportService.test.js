@@ -151,6 +151,27 @@ describe('payrollExportService.buildPayrollRows', () => {
     // No tax-free threshold: 16% from the first dollar, annualised fortnightly.
     expect(row.paygTax).toBe(51);
     expect(row.superannuation).toBe(38.4);
+    // Casual employees are paid loading in lieu of paid leave.
+    expect(row.annualLeaveAccrued).toBe(0);
+    expect(row.personalLeaveAccrued).toBe(0);
+  });
+
+  test('leave taken accepts app leave labels and prorates across the period boundary', async () => {
+    const rows = await buildPayrollRows({
+      ...baseOptions,
+      employees: [permEmployee],
+      leaveTakenByUserId: {
+        'emp-perm': [
+          { leaveType: 'Annual Leave', startDate: '2026-12-10T00:00:00.000Z', endDate: '2026-12-15T00:00:00.000Z', totalHours: 6 },
+          { leaveType: "Personal / Carer's Leave", startDate: '2026-12-21T00:00:00.000Z', endDate: '2026-12-21T00:00:00.000Z', totalHours: 7.6 },
+          { leaveType: 'Long Service Leave', startDate: '2026-12-14T00:00:00.000Z', endDate: '2026-12-14T00:00:00.000Z', totalHours: 7.6 },
+        ],
+      },
+    });
+    const row = rows[0];
+    // 6-day request overlaps 14-15 Dec (2 of 6 days) => 2 hours.
+    expect(row.annualLeaveTaken).toBe(2);
+    expect(row.personalLeaveTaken).toBe(7.6);
   });
 
   test('daily overtime beyond 8h is paid at 1.5x and flagged anomalies', async () => {

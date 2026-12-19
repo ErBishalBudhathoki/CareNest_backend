@@ -425,7 +425,9 @@ class AdvancedPayrollService {
         baseAmount: this._round(baseAmount),
         penalties,
         allowances,
-        leaveAccrual: this.calculateLeaveAccrual(baseHours, baseRate),
+        leaveAccrual: this.calculateLeaveAccrual(baseHours, baseRate, {
+          isCasual: Boolean(profile.isCasual),
+        }),
         taxAndSuper,
         grossPay: this._round(grossPay),
         netPay: this._round(grossPay - taxAndSuper.tax),
@@ -560,7 +562,9 @@ class AdvancedPayrollService {
         penalties,
         weeklyOvertime: weeklyOvertime || null,
         allowances,
-        leaveAccrual: this.calculateLeaveAccrual(baseHours, profile.baseRate),
+        leaveAccrual: this.calculateLeaveAccrual(baseHours, profile.baseRate, {
+          isCasual: Boolean(profile.isCasual),
+        }),
         taxAndSuper,
         grossPay: this._round(grossPay),
         netPay: this._round(grossPay - taxAndSuper.tax),
@@ -569,9 +573,17 @@ class AdvancedPayrollService {
     };
   }
 
-  calculateLeaveAccrual(hours, rate) {
+  calculateLeaveAccrual(hours, rate, options = {}) {
     const annualLeaveRate = 0.0769; // 4 weeks per year
     const sickLeaveRate = 0.0385; // 2 weeks per year
+
+    // Casual employees are paid a casual loading in lieu of paid leave.
+    if (options.isCasual) {
+      return {
+        annualLeave: { hours: 0, amount: 0 },
+        sickLeave: { hours: 0, amount: 0 },
+      };
+    }
 
     return {
       annualLeave: {

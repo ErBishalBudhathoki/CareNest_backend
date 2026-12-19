@@ -5,6 +5,7 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 const { messaging } = require('../firebase-admin-config');
 const LeaveBalanceService = require('./leaveBalanceService');
+const LeaveBalance = require('../models/LeaveBalance');
 const AppointmentService = require('./appointmentService');
 const HolidayService = require('./holidayService');
 const mongoose = require('mongoose');
@@ -473,9 +474,24 @@ class RequestService {
     const forecastAccrual = monthsToTarget * ACCRUAL_RATE_HOURS_PER_MONTH;
     const forecastBalance = currentBalance + forecastAccrual;
 
+    // getBalances() returns only current balances; read the annual row for
+    // its accrued/used hour counters so the forecast reports real figures.
+    let accruedHours = 0;
+    let usedHours = 0;
+    try {
+      const user = await User.findOne({ email: userEmail }).select('_id').lean();
+      if (user) {
+        const annualRows = await LeaveBalance.find({ userId: user._id, leaveType: 'annual' }).lean();
+        accruedHours = annualRows.reduce((sum, row) => sum + (Number(row.accruedHours) || 0), 0);
+        usedHours = annualRows.reduce((sum, row) => sum + (Number(row.usedHours) || 0), 0);
+      }
+    } catch (_) {
+      // Forecast still works with zero accrued/taken when lookup fails.
+    }
+
     return {
-      accrued: parseFloat((balances.accruedHours || 0).toFixed(2)),
-      taken: parseFloat((balances.usedHours || 0).toFixed(2)),
+      accrued: parseFloat(accruedHours.toFixed(2)),
+      taken: parseFloat(usedHours.toFixed(2)),
       balance: parseFloat(currentBalance.toFixed(2)),
       forecast: parseFloat(forecastBalance.toFixed(2)),
       targetDate: target

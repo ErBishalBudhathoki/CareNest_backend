@@ -27,12 +27,19 @@ const onboardingRecordSchema = new mongoose.Schema({
       taxScale: String,
       updatedAt: Date 
     },
-    superannuation: { 
+    superannuation: {
       status: { type: String, default: 'pending' },
+      fundType: { type: String, enum: ['apra', 'smsf', null], default: null },
       fundName: String,
-      memberNumber: String,
+      fundAbn: String,
       usi: String,
-      updatedAt: Date 
+      memberNumber: String,
+      employeeName: String,
+      smsfEsa: String,
+      smsfBsb: String,
+      smsfAccountNumber: String,
+      skipped: { type: Boolean, default: false },
+      updatedAt: Date
     },
     documents: { 
       status: { type: String, default: 'pending' },

@@ -228,13 +228,54 @@ async function computePeriod(employee, shifts, holidaySet, periodLabel) {
   };
 }
 
-function leaveTotals(requests = []) {
+function normalizeLeaveCategory(leaveType) {
+  const t = String(leaveType || '').toLowerCase().trim();
+  if (t.includes('annual')) return 'annual';
+  if (t.includes('sick') || t.includes('personal') || t.includes('carer')) return 'personal';
+  return null;
+}
+
+/**
+ * Hours of a leave request that fall inside the pay period. Requests that
+ * straddle a period boundary are prorated by calendar days; requests without
+ * dates (legacy rows) count in full.
+ */
+function prorateLeaveHours(entry, periodStart, periodEnd) {
+  const total = Number(entry?.totalHours) || 0;
+  if (total <= 0) return 0;
+  const dayMs = 24 * 60 * 60 * 1000;
+  const start = entry?.startDate ? new Date(entry.startDate) : null;
+  const end = entry?.endDate ? new Date(entry.endDate) : start;
+  const pStart = periodStart ? new Date(`${String(periodStart).slice(0, 10)}T00:00:00.000Z`) : null;
+  const pEnd = periodEnd ? new Date(`${String(periodEnd).slice(0, 10)}T00:00:00.000Z`) : null;
+  if (
+    !start || !end || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) ||
+    !pStart || !pEnd || Number.isNaN(pStart.getTime()) || Number.isNaN(pEnd.getTime())
+  ) {
+    return round2(total);
+  }
+  const s = Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate());
+  const e = Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate());
+  const ps = Date.UTC(pStart.getUTCFullYear(), pStart.getUTCMonth(), pStart.getUTCDate());
+  const pe = Date.UTC(pEnd.getUTCFullYear(), pEnd.getUTCMonth(), pEnd.getUTCDate());
+  const totalDays = Math.floor((e - s) / dayMs) + 1;
+  const overlapStart = Math.max(s, ps);
+  const overlapEnd = Math.min(e, pe);
+  if (overlapEnd < overlapStart) return 0;
+  const overlapDays = Math.floor((overlapEnd - overlapStart) / dayMs) + 1;
+  if (totalDays <= 0 || overlapDays >= totalDays) return round2(total);
+  return round2((total * overlapDays) / totalDays);
+}
+
+function leaveTotals(requests = [], periodStart = null, periodEnd = null) {
   const totals = { annual: 0, personal: 0 };
   for (const req of requests) {
-    const type = String(req.leaveType || '').toLowerCase();
-    const hours = Number(req.totalHours) || 0;
-    if (type === 'annual') totals.annual += hours;
-    else if (type === 'sick' || type === 'personal') totals.personal += hours;
+    const category = normalizeLeaveCategory(req.leaveType);
+    if (!category) continue;
+    const hours = req._periodHours != null
+      ? Number(req._periodHours) || 0
+      : prorateLeaveHours(req, periodStart, periodEnd);
+    totals[category] += hours;
   }
   totals.annual = round2(totals.annual);
   totals.personal = round2(totals.personal);
@@ -335,7 +376,7 @@ async function buildPayrollRows({
     });
     const superannuation = taxService.calculateSuper(period.ote, { payDate });
     const netPay = round2(period.grossPay - paygTax);
-    const leaveTaken = leaveTotals(leaveTakenByUserId[employeeId] || []);
+    const leaveTaken = leaveTotals(leaveTakenByUserId[employeeId] || [], periodStart, periodEnd);
     const balances = balanceTotals(leaveBalancesByUserId[employeeId] || []);
     const accrual = period.data.leaveAccrual || {};
 
@@ -697,6 +738,37 @@ class PayrollExportService {
         if (!leaveTakenByUserId[uid]) leaveTakenByUserId[uid] = [];
         leaveTakenByUserId[uid].push(request);
       }
+      // Leave submitted from the app is stored as an approved TimeOff Request
+      // (details.leaveType is a display label such as "Annual Leave").
+      try {
+        const Request = require('../models/Request');
+        const timeOffRequests = await Request.find({
+          organizationId: orgId,
+          type: 'TimeOff',
+          status: 'Approved',
+          userId: { $in: activeIds },
+        }).lean();
+        for (const request of timeOffRequests) {
+          const details = request.details || {};
+          const startDate = details.startDate ? new Date(details.startDate) : null;
+          const endDate = details.endDate ? new Date(details.endDate) : startDate;
+          if (!startDate || Number.isNaN(startDate.getTime())) continue;
+          if (startDate > periodEndBound) continue;
+          if (endDate && endDate < periodStartBound) continue;
+          const uid = String(request.userId);
+          if (!leaveTakenByUserId[uid]) leaveTakenByUserId[uid] = [];
+          leaveTakenByUserId[uid].push({
+            leaveType: details.leaveType,
+            startDate,
+            endDate,
+            totalHours: Number(details.totalHours) || 0,
+            source: 'request',
+            requestId: request._id,
+          });
+        }
+      } catch (_) {
+        // TimeOff request lookup is optional; LeaveRequest rows still count.
+      }
       const balances = await LeaveBalance.find({
         userId: { $in: objectIds },
         isActive: { $ne: false },
@@ -789,5 +861,7 @@ module.exports._internal = {
   financialYearStartKey,
   leaveTotals,
   balanceTotals,
+  normalizeLeaveCategory,
+  prorateLeaveHours,
   taxFreeThresholdClaimed,
 };

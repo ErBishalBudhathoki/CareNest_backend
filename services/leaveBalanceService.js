@@ -1,6 +1,23 @@
 const LeaveBalance = require('../models/LeaveBalance');
 const User = require('../models/User');
 
+/**
+ * Normalize a leave type as stored ("annual", "sick", "personal",
+ * "longService") or as sent by the app (display labels such as
+ * "Annual Leave", "Personal / Carer's Leave", "Long Service Leave") to the
+ * stored enum value. Returns null for leave without an accrued balance
+ * (unpaid, compassionate).
+ */
+function normalizeLeaveType(leaveType) {
+  const t = String(leaveType || '').toLowerCase().trim();
+  if (!t) return null;
+  if (t.includes('annual')) return 'annual';
+  if (t.includes('long service') || t.includes('longservice') || t === 'long') return 'longService';
+  if (t.includes('sick')) return 'sick';
+  if (t.includes('personal') || t.includes('carer')) return 'personal';
+  return null;
+}
+
 class LeaveBalanceService {
   /**
    * Get leave balances for a user. Initializes if not exists.
@@ -77,9 +94,50 @@ class LeaveBalanceService {
       throw new Error('User not found');
     }
 
-    // Normalize leave type
-    const normalizedType = leaveType.replace('Leave', ''); // annualLeave -> annual
-    
+    // Normalize leave type: the app sends display labels ("Annual Leave",
+    // "Personal / Carer's Leave") while balances are stored by enum value.
+    const normalizedType = normalizeLeaveType(leaveType);
+    if (!normalizedType) {
+      throw new Error(`Unsupported leave type: ${leaveType}`);
+    }
+
+    // Personal / carer's leave draws from the combined personal + sick pool
+    // (Australian personal/carer's leave includes sick leave).
+    if (hours < 0 && normalizedType === 'personal') {
+      const rows = await LeaveBalance.find({
+        userId: user._id,
+        leaveType: { $in: ['personal', 'sick'] },
+      });
+      const combined = rows.reduce(
+        (sum, row) => sum + (Number(row.currentBalance) || 0),
+        0,
+      );
+      if (combined + hours < 0) {
+        throw new Error(`Insufficient ${leaveType} balance.`);
+      }
+      let remaining = Math.abs(hours);
+      // Use the dedicated personal balance first, then fall back to sick.
+      const ordered = [...rows].sort((a, b) => {
+        const pa = a.leaveType === 'personal' ? 0 : 1;
+        const pb = b.leaveType === 'personal' ? 0 : 1;
+        if (pa !== pb) return pa - pb;
+        return (Number(b.currentBalance) || 0) - (Number(a.currentBalance) || 0);
+      });
+      let lastSaved = null;
+      for (const row of ordered) {
+        if (remaining <= 0) break;
+        const available = Math.max(Number(row.currentBalance) || 0, 0);
+        const take = Math.min(available, remaining);
+        if (take <= 0) continue;
+        row.currentBalance = (Number(row.currentBalance) || 0) - take;
+        row.usedHours = (Number(row.usedHours) || 0) + take;
+        await row.save();
+        remaining -= take;
+        lastSaved = row;
+      }
+      return lastSaved || rows[0] || null;
+    }
+
     let balance = await LeaveBalance.findOne({ userId: user._id, leaveType: normalizedType });
     if (!balance) {
       // Create if not exists
@@ -93,7 +151,7 @@ class LeaveBalanceService {
 
     // Check for sufficient balance if deducting
     if (hours < 0 && (balance.currentBalance + hours < 0)) {
-      // Allow negative balance? Usually no, unless configured. 
+      // Allow negative balance? Usually no, unless configured.
       // For now, throw error.
       throw new Error(`Insufficient ${leaveType} balance.`);
     }
@@ -104,7 +162,7 @@ class LeaveBalanceService {
     } else {
       balance.usedHours += Math.abs(hours);
     }
-    
+
     await balance.save();
 
     return balance;
@@ -123,12 +181,18 @@ class LeaveBalanceService {
    * by an accrued balance (unpaid, compassionate).
    */
   balanceKeyFor(leaveType) {
-    const t = String(leaveType || '').toLowerCase();
-    if (t.includes('annual')) return 'annualLeave';
-    if (t.includes('long')) return 'longServiceLeave';
-    if (t.includes('sick')) return 'sickLeave';
-    if (t.includes('personal') || t.includes('carer')) return 'personalLeave';
-    return null;
+    switch (normalizeLeaveType(leaveType)) {
+      case 'annual':
+        return 'annualLeave';
+      case 'longService':
+        return 'longServiceLeave';
+      case 'sick':
+        return 'sickLeave';
+      case 'personal':
+        return 'personalLeave';
+      default:
+        return null;
+    }
   }
 
   async checkBalance(userEmail, leaveType, hours) {
@@ -138,9 +202,15 @@ class LeaveBalanceService {
     if (!key) return true; // unpaid / compassionate leave has no balance to check
 
     const balances = await this.getBalances(userEmail);
-    const current = balances[key] || 0;
+    // Personal/carer's leave is one combined pool with sick leave.
+    const current =
+      key === 'personalLeave' || key === 'sickLeave'
+        ? (balances.personalLeave || 0) + (balances.sickLeave || 0)
+        : balances[key] || 0;
     return current >= hours;
   }
 }
 
-module.exports = new LeaveBalanceService();
+const instance = new LeaveBalanceService();
+instance.normalizeLeaveType = normalizeLeaveType;
+module.exports = instance;

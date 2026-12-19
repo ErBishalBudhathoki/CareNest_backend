@@ -26,7 +26,14 @@ const strictLimiter = rateLimit({
 const updateStepValidation = [
   param('stepName').isIn(['personalDetails', 'bankDetails', 'taxDetails', 'superannuation']).withMessage('Invalid step name'),
   body('currentStep').optional().isInt({ min: 1, max: 10 }).withMessage('Current step must be between 1 and 10'),
-  body('data').optional().isObject().withMessage('Data must be an object')
+  body('data').optional().isObject().withMessage('Data must be an object'),
+  body('fundType').optional({ values: 'falsy' }).isIn(['apra', 'smsf']).withMessage('fundType must be apra or smsf'),
+  body('fundAbn').optional({ values: 'falsy' }).trim().matches(/^[0-9]{11}$/).withMessage('Fund ABN must be 11 digits'),
+  body('usi').optional({ values: 'falsy' }).trim().isLength({ max: 20 }).withMessage('USI is too long'),
+  body('memberNumber').optional({ values: 'falsy' }).trim().isLength({ max: 40 }).withMessage('Member number is too long'),
+  body('smsfEsa').optional({ values: 'falsy' }).trim().isLength({ max: 20 }).withMessage('ESA is too long'),
+  body('smsfBsb').optional({ values: 'falsy' }).trim().matches(/^[0-9]{6}$/).withMessage('SMSF BSB must be 6 digits'),
+  body('smsfAccountNumber').optional({ values: 'falsy' }).trim().matches(/^[0-9]{1,9}$/).withMessage('SMSF account number must be up to 9 digits')
 ];
 
 const documentValidation = [

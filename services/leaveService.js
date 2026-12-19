@@ -2,6 +2,7 @@ const LeaveBalance = require('../models/LeaveBalance');
 const User = require('../models/User');
 const LeaveRequest = require('../models/LeaveRequest');
 const PublicHoliday = require('../models/PublicHoliday');
+const LeaveBalanceService = require('./leaveBalanceService');
 
 class LeaveService {
   /**
@@ -58,15 +59,15 @@ class LeaveService {
     const user = await User.findOne({ email: userEmail });
     if (!user) throw new Error('User not found');
 
-    // Check balance before submitting
-    const normalizedType = leaveType.toLowerCase().replace('leave', '').trim();
-    const balance = await LeaveBalance.findOne({ userId: user._id, leaveType: normalizedType });
-
-    if (!balance || (balance.currentBalance < totalHours)) {
-      // Optional: Allow negative balance up to a limit
-      if (!balance || (balance.currentBalance - totalHours < -40)) {
-        throw new Error(`Insufficient ${leaveType} balance.`);
-      }
+    // Check balance before submitting (display labels such as "Annual Leave"
+    // are normalised to the stored leave-type enum).
+    const normalizedType = LeaveBalanceService.normalizeLeaveType(leaveType);
+    if (!normalizedType) {
+      throw new Error(`Unsupported leave type: ${leaveType}`);
+    }
+    const hasBalance = await LeaveBalanceService.checkBalance(userEmail, leaveType, totalHours);
+    if (!hasBalance) {
+      throw new Error(`Insufficient ${leaveType} balance.`);
     }
 
     const request = new LeaveRequest({
@@ -173,34 +174,9 @@ class LeaveService {
    * @param {string} reason 
    */
   async updateLeaveBalance(userEmail, leaveType, hours, reason) {
-    const user = await User.findOne({ email: userEmail });
-    if (!user) throw new Error('User not found');
-
-    // Normalize leave type
-    const normalizedType = leaveType.toLowerCase().replace('leave', '').trim();
-
-    let balance = await LeaveBalance.findOne({ userId: user._id, leaveType: normalizedType });
-    if (!balance) {
-      balance = new LeaveBalance({
-        userId: user._id,
-        userEmail: userEmail,
-        leaveType: normalizedType,
-        currentBalance: 0
-      });
-    }
-
-    balance.currentBalance += hours;
-    if (hours > 0) {
-      balance.accruedHours += hours;
-    } else {
-      balance.usedHours += Math.abs(hours);
-    }
-
-    // Add to history if we want to track manual adjustments
-    // (Optional: add a manual adjustment request/history record)
-
-    await balance.save();
-    return balance;
+    // Delegate so display labels, combined personal/sick deductions and
+    // validation stay consistent with the balance service.
+    return LeaveBalanceService.updateBalance(userEmail, leaveType, hours, reason);
   }
 }
 
