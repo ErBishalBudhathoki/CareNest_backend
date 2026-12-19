@@ -24,6 +24,13 @@ jest.mock('../../services/invoiceEmailDeliveryLog', () => ({
   release: (...args) => mockRelease(...args),
 }));
 
+const mockResolveOrgMail = jest.fn();
+jest.mock('../../services/orgMailService', () => ({
+  resolveOrgMailCredentials: (...args) => mockResolveOrgMail(...args),
+  GMAIL_HOST: 'smtp.gmail.com',
+  GMAIL_PORT: 465,
+}));
+
 const {
   sendInvoiceEmailActivity,
 } = require('../../temporal/activities/invoice');
@@ -39,6 +46,7 @@ describe('sendInvoiceEmailActivity', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockResolveOrgMail.mockResolvedValue(null);
     mockClaim.mockResolvedValue({ deduped: false, durable: true });
     mockMarkSent.mockResolvedValue(undefined);
     mockRelease.mockResolvedValue(undefined);
@@ -106,6 +114,60 @@ describe('sendInvoiceEmailActivity', () => {
     expect(second.messageId).toBe(first.messageId);
     expect(mockClaim.mock.calls[0][0]).toBe(mockClaim.mock.calls[1][0]);
     expect(mockMarkSent).toHaveBeenCalledTimes(2);
+  });
+
+  test('uses the organisation Gmail mailbox when Email Settings are configured', async () => {
+    mockResolveOrgMail.mockResolvedValue({ email: 'org.mailbox@gmail.com', password: 'app-password' });
+    mockSendMail.mockResolvedValue({ messageId: 'mid-org' });
+    await sendInvoiceEmailActivity({
+      to: 'client@x.com',
+      subject: 'Invoice',
+      pdfBase64,
+      fileName: 'invoice.pdf',
+      organizationId: 'org1',
+      userEmail: 'admin@example.com',
+    });
+    expect(mockResolveOrgMail).toHaveBeenCalledWith({
+      organizationId: 'org1',
+      userEmail: 'admin@example.com',
+    });
+    const transportArgs = require('nodemailer').createTransport.mock.calls[0][0];
+    expect(transportArgs).toMatchObject({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      auth: { user: 'org.mailbox@gmail.com', pass: 'app-password' },
+    });
+    expect(mockSendMail.mock.calls[0][0].from).toContain('org.mailbox@gmail.com');
+  });
+
+  test('falls back to server SMTP when the org has no mailbox', async () => {
+    mockResolveOrgMail.mockResolvedValue(null);
+    mockSendMail.mockResolvedValue({ messageId: 'mid-server' });
+    await sendInvoiceEmailActivity({
+      to: 'client@x.com',
+      subject: 'Invoice',
+      pdfBase64,
+      fileName: 'invoice.pdf',
+      organizationId: 'org1',
+      userEmail: 'admin@example.com',
+    });
+    const transportArgs = require('nodemailer').createTransport.mock.calls[0][0];
+    expect(transportArgs).toMatchObject({ host: 'mail.smtp2go.com' });
+  });
+
+  test('throws when neither org nor server SMTP is configured', async () => {
+    mockResolveOrgMail.mockResolvedValue(null);
+    delete process.env.SMTP_ADMIN_EMAIL;
+    await expect(
+      sendInvoiceEmailActivity({
+        to: 'client@x.com',
+        subject: 'Invoice',
+        pdfBase64,
+        fileName: 'invoice.pdf',
+        organizationId: 'org1',
+      }),
+    ).rejects.toThrow('SMTP is not configured');
   });
 
   test('different PDF bytes produce different delivery keys', async () => {

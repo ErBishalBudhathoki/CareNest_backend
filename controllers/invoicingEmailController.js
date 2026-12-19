@@ -1,6 +1,8 @@
+const crypto = require('crypto');
 const InvoicingEmailDetail = require('../models/InvoicingEmailDetail');
 const InvoicingEmailKey = require('../models/InvoicingEmailKey');
 const TemporalManager = require('../core/TemporalManager');
+const orgMailService = require('../services/orgMailService');
 
 // At-rest wrapping for the invoicing business key lives in
 // utils/invoicingKeyWrap.js so orgMailService can unwrap the same blob.
@@ -56,16 +58,29 @@ class InvoicingEmailController {
         });
       }
 
+      // One mailbox per (user, organisation). Re-submitting updates the
+      // existing record so a partial setup (detail saved, key missing) or a
+      // changed mailbox can be repaired without a dead-end 'already added'.
       const existing = await InvoicingEmailDetail.findOne({
         userEmail,
         organizationId: String(organizationId),
-        isActive: true,
       }).lean();
 
       if (existing) {
-        return res.status(409).json({
-          success: false,
-          message: 'Invoicing email details already added',
+        await InvoicingEmailDetail.updateOne(
+          { _id: existing._id },
+          {
+            $set: {
+              invoicingBusinessName,
+              email,
+              encryptedPassword,
+              isActive: true,
+            },
+          }
+        );
+        return res.status(200).json({
+          success: true,
+          message: 'Invoicing email details updated successfully',
         });
       }
 
@@ -110,6 +125,20 @@ class InvoicingEmailController {
         return res.status(400).json({
           success: false,
           message: 'userEmail and invoicingBusinessKey are required',
+        });
+      }
+
+      // The gate treats key + detail as one configuration; a key without
+      // details would report 'configured' and then fail at send time.
+      const detail = await InvoicingEmailDetail.findOne({
+        userEmail,
+        organizationId: String(organizationId),
+        isActive: true,
+      }).lean();
+      if (!detail) {
+        return res.status(409).json({
+          success: false,
+          message: 'Add invoicing email details before saving the key',
         });
       }
 
@@ -222,8 +251,15 @@ class InvoicingEmailController {
         userEmail,
         organizationId: String(organizationId),
       }).lean();
+      const detail = keyDoc && keyDoc.invoicingBusinessKey
+        ? await InvoicingEmailDetail.findOne({
+            userEmail,
+            organizationId: String(organizationId),
+            isActive: true,
+          }).lean()
+        : null;
 
-      if (!keyDoc || !keyDoc.invoicingBusinessKey) {
+      if (!keyDoc || !keyDoc.invoicingBusinessKey || !detail) {
         return res.status(200).json({
           success: true,
           message: 'No invoicing email key found',
@@ -310,12 +346,16 @@ class InvoicingEmailController {
     }
   }
   /**
-   * Send an invoice PDF to a recipient using the server-side SMTP account.
-   * Credentials live only on the backend — never in the mobile app.
+   * Send an invoice PDF to a recipient through the organisation's Gmail
+   * mailbox (Email Settings: Gmail address + app password), falling back to
+   * the server SMTP account when no org mailbox is configured. Credentials
+   * live only on the backend — never in the mobile app.
    */
   async sendInvoiceEmail(req, res) {
     try {
       const recipientEmail = this._normalizeEmail(req.body?.recipientEmail);
+      const userEmail = this._normalizeEmail(req.body?.userEmail || req.user?.email);
+      const organizationId = this._resolveOrganizationId(req);
       const subject = String(req.body?.subject || 'Invoice');
       const pdfBase64 = String(req.body?.pdfBase64 || '').trim();
       const fileName = String(req.body?.fileName || 'invoice.pdf').trim();
@@ -334,12 +374,28 @@ class InvoicingEmailController {
         });
       }
 
-      const smtpUser = process.env.SMTP_ADMIN_EMAIL;
-      const smtpPass = process.env.SMTP_PASSWORD;
-      if (!smtpUser || !smtpPass) {
-        return res.status(500).json({
+      // Prefer the organisation's Gmail mailbox from Email Settings; the
+      // activity resolves the decrypted app password itself so no secret is
+      // written into Temporal workflow history.
+      let hasOrgMailbox = false;
+      try {
+        const orgCredentials = await orgMailService.resolveOrgMailCredentials({
+          organizationId,
+          userEmail,
+        });
+        hasOrgMailbox = Boolean(orgCredentials);
+      } catch (_) {
+        hasOrgMailbox = false;
+      }
+      const serverSmtpConfigured = Boolean(
+        process.env.SMTP_ADMIN_EMAIL && process.env.SMTP_PASSWORD,
+      );
+      if (!hasOrgMailbox && !serverSmtpConfigured) {
+        return res.status(409).json({
           success: false,
-          message: 'Server SMTP is not configured',
+          code: 'EMAIL_SETTINGS_MISSING',
+          message:
+            'Email Settings are not configured for this organisation. Add the Gmail address and app password in Email Settings.',
         });
       }
 
@@ -374,6 +430,7 @@ class InvoicingEmailController {
               pdfBase64,
               fileName,
               deliveryKey: idempotencyKey,
+              ...(hasOrgMailbox ? { organizationId: String(organizationId), userEmail } : {}),
             },
           ],
           workflowIdReusePolicy: 'WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE',

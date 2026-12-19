@@ -42,6 +42,11 @@ jest.mock('../../services/invoiceManagementService', () => ({
   },
 }));
 
+const mockOrgMailSend = jest.fn();
+jest.mock('../../services/orgMailService', () => ({
+  sendOrgMail: (...args) => mockOrgMailSend(...args),
+}));
+
 const mockEmailSend = jest.fn().mockResolvedValue(true);
 jest.mock('../../services/emailService', () => ({
   sendEmail: (...args) => mockEmailSend(...args),
@@ -53,6 +58,9 @@ const billingRoutingService = require('../../services/billingRoutingService');
 describe('Milestone 7: SIL Invoicing Idempotency & Automated Dispatch', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    const missing = new Error('Email Settings not configured for this organisation');
+    missing.code = 'EMAIL_SETTINGS_MISSING';
+    mockOrgMailSend.mockRejectedValue(missing);
   });
 
   describe('M7.1: Idempotency Key Handling', () => {
@@ -210,6 +218,64 @@ describe('Milestone 7: SIL Invoicing Idempotency & Automated Dispatch', () => {
       expect(mockSave).toHaveBeenCalled();
       expect(invoiceDoc.workflow.status).toBe('sent');
       expect(invoiceDoc.billing.recipientDetails.dispatchedBy).toBe('billing_admin');
+    });
+  });
+
+  describe('M7.3b: Dispatch email uses the organisation Gmail mailbox', () => {
+    const buildInvoice = () => ({
+      _id: 'inv_org_mail',
+      organizationId: 'org_test',
+      invoiceNumber: 'INV-2026-0099',
+      clientName: 'Ada Nguyen',
+      clientEmail: 'ada@example.com',
+      financialSummary: { totalAmount: 1234.5 },
+      metadata: { silPeriod: { from: new Date('2026-12-14T00:00:00Z'), to: new Date('2026-12-27T00:00:00Z') } },
+      billing: { recipientDetails: { type: 'participant', name: 'Ada Nguyen', email: 'ada@example.com' } },
+      workflow: { status: 'generated' },
+      auditTrail: { changeHistory: [] },
+      save: jest.fn().mockResolvedValue(true),
+    });
+
+    it('prefers orgMailService and does not fall back to the shared transport on success', async () => {
+      mockOrgMailSend.mockResolvedValue(true);
+      const invoice = buildInvoice();
+      mockInvoiceFindOne.mockResolvedValueOnce(invoice);
+
+      const result = await silBillingService.dispatchInvoice('org_test', 'inv_org_mail', {
+        actor: 'admin@example.com',
+        dispatchMethod: 'email',
+      });
+
+      expect(mockOrgMailSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          organizationId: 'org_test',
+          userEmail: 'admin@example.com',
+          to: 'ada@example.com',
+          subject: expect.stringContaining('INV-2026-0099'),
+        }),
+      );
+      const sentHtml = mockOrgMailSend.mock.calls[0][0].html;
+      expect(sentHtml).toContain('.50');
+      expect(sentHtml.toLowerCase()).not.toContain('attached');
+      expect(mockEmailSend).not.toHaveBeenCalled();
+      expect(result.data.emailSent).toBe(true);
+    });
+
+    it('records the failure without falling back when the org mailbox rejects the send', async () => {
+      mockOrgMailSend.mockRejectedValue(new Error('535 Authentication failed'));
+      const invoice = buildInvoice();
+      mockInvoiceFindOne.mockResolvedValueOnce(invoice);
+
+      const result = await silBillingService.dispatchInvoice('org_test', 'inv_org_mail', {
+        actor: 'admin@example.com',
+        dispatchMethod: 'email',
+      });
+
+      expect(mockEmailSend).not.toHaveBeenCalled();
+      expect(result.success).toBe(true);
+      expect(result.data.emailSent).toBe(false);
+      expect(result.data.emailError).toContain('Authentication failed');
+      expect(invoice.workflow.status).toBe('sent');
     });
   });
 });

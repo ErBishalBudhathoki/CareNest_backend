@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const logger = require('../../config/logger');
 const nodemailer = require('nodemailer');
 const deliveryLog = require('../../services/invoiceEmailDeliveryLog');
+const orgMailService = require('../../services/orgMailService');
 
 /**
  * Process Invoice Generation or Pre-calculation.
@@ -64,11 +65,39 @@ async function sendInvoiceEmailActivity({
   pdfBase64,
   fileName,
   deliveryKey,
+  organizationId,
+  userEmail,
 }) {
-  const smtpUser = process.env.SMTP_ADMIN_EMAIL;
-  const smtpPass = process.env.SMTP_PASSWORD;
-  if (!smtpUser || !smtpPass) {
-    throw new Error('Server SMTP is not configured');
+  // Prefer the organisation's Gmail mailbox (Email Settings), falling back to
+  // the server SMTP account for organisations without one.
+  let transport = null;
+  if (organizationId) {
+    const credentials = await orgMailService.resolveOrgMailCredentials({
+      organizationId,
+      userEmail,
+    });
+    if (credentials) {
+      transport = {
+        host: orgMailService.GMAIL_HOST,
+        port: orgMailService.GMAIL_PORT,
+        secure: true,
+        auth: { user: credentials.email, pass: credentials.password },
+        from: `"CareNest" <${credentials.email}>`,
+      };
+    }
+  }
+  if (!transport) {
+    const smtpUser = process.env.SMTP_ADMIN_EMAIL;
+    const smtpPass = process.env.SMTP_PASSWORD;
+    if (!smtpUser || !smtpPass) {
+      throw new Error('Server SMTP is not configured');
+    }
+    transport = {
+      host: process.env.SMTP_HOST || 'mail.smtp2go.com',
+      port: Number(process.env.SMTP_PORT || '587'),
+      auth: { user: smtpUser, pass: smtpPass },
+      from: `"CareNest" <${smtpUser}>`,
+    };
   }
   const pdfBuffer = Buffer.from(pdfBase64 || '', 'base64');
   if (pdfBuffer.length === 0) {
@@ -90,15 +119,16 @@ async function sendInvoiceEmailActivity({
   // can collapse a duplicate even if the durable claim is unavailable.
   const messageId = `<${key.slice(0, 40)}@invoice.carenest>`;
   const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'mail.smtp2go.com',
-    port: Number(process.env.SMTP_PORT || '587'),
-    auth: { user: smtpUser, pass: smtpPass },
+    host: transport.host,
+    port: transport.port,
+    ...(transport.secure ? { secure: true } : {}),
+    auth: transport.auth,
   });
 
   let info;
   try {
     info = await transporter.sendMail({
-      from: `"CareNest" <${smtpUser}>`,
+      from: transport.from,
       to,
       subject,
       text: text || 'Please find the attached invoice.',

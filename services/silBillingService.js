@@ -1154,28 +1154,58 @@ class SILBillingService {
     const targetEmail = opts.recipientEmail || recipient?.email || invoice.clientEmail || '';
     const dispatchMethod = opts.dispatchMethod || 'email';
 
-    // Attempt sending email notification
+    // Attempt sending email notification. Prefer the organisation's Gmail
+    // mailbox from Email Settings; fall back to the shared transport only when
+    // no org mailbox is configured (mirrors SIL quote email).
     let emailSent = false;
     let emailError = null;
     if (targetEmail && dispatchMethod === 'email') {
+      const subject = `Invoice ${invoice.invoiceNumber || invoice._id} for ${invoice.clientName || 'NDIS Participant'}`;
+      const periodFrom = invoice.metadata?.silPeriod?.from
+        ? new Date(invoice.metadata.silPeriod.from).toLocaleDateString('en-AU')
+        : '';
+      const periodTo = invoice.metadata?.silPeriod?.to
+        ? new Date(invoice.metadata.silPeriod.to).toLocaleDateString('en-AU')
+        : '';
+      const periodText = periodFrom || periodTo ? ` for the billing period ${periodFrom} to ${periodTo}` : '';
+      const total = Number(invoice.financialSummary?.totalAmount) || 0;
+      const html = `
+        <p>Dear ${recipient?.name || invoice.clientName || 'Recipient'},</p>
+        <p>Invoice <strong>${invoice.invoiceNumber || ''}</strong>${periodText} is ready.</p>
+        <p><strong>Total Amount:</strong> \$${total.toFixed(2)}</p>
+        <p>Please contact us if you have any questions about this invoice.</p>
+        <p>Thank you.</p>
+      `;
       try {
-        const emailService = require('./emailService');
-        const subject = `Invoice ${invoice.invoiceNumber || invoice._id} for ${invoice.clientName || 'NDIS Participant'}`;
-        const html = `
-          <p>Dear ${recipient?.name || invoice.clientName || 'Recipient'},</p>
-          <p>Please find attached the invoice <strong>${invoice.invoiceNumber}</strong> for the billing period 
-          ${invoice.metadata?.silPeriod?.from ? new Date(invoice.metadata.silPeriod.from).toLocaleDateString() : ''} to 
-          ${invoice.metadata?.silPeriod?.to ? new Date(invoice.metadata.silPeriod.to).toLocaleDateString() : ''}.</p>
-          <p><strong>Total Amount:</strong> $${invoice.financialSummary?.totalAmount?.toFixed(2) || '0.00'}</p>
-          <p>Thank you.</p>
-        `;
-        if (emailService && typeof emailService.sendEmail === 'function') {
-          await emailService.sendEmail(targetEmail, subject, html);
-          emailSent = true;
+        const orgMailService = require('./orgMailService');
+        await orgMailService.sendOrgMail({
+          organizationId,
+          userEmail: opts.actor,
+          to: targetEmail,
+          subject,
+          html,
+          text: `Invoice ${invoice.invoiceNumber || ''}${periodText}. Total: \$${total.toFixed(2)}`,
+        });
+        emailSent = true;
+      } catch (orgMailErr) {
+        if (orgMailErr && orgMailErr.code === 'EMAIL_SETTINGS_MISSING') {
+          try {
+            const emailService = require('./emailService');
+            if (emailService && typeof emailService.sendEmail === 'function') {
+              await emailService.sendEmail(targetEmail, subject, html);
+              emailSent = true;
+            } else {
+              emailError = 'No email transport is configured';
+            }
+          } catch (mailErr) {
+            emailError = mailErr.message;
+          }
+        } else {
+          emailError = orgMailErr?.message || 'Email dispatch failed';
         }
-      } catch (mailErr) {
-        logger.warn('Email dispatch failed, recording dispatch status nonetheless', { error: mailErr.message });
-        emailError = mailErr.message;
+        if (!emailSent) {
+          logger.warn('Email dispatch failed, recording dispatch status nonetheless', { error: emailError });
+        }
       }
     }
 

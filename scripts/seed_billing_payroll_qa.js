@@ -28,6 +28,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const mongoose = require('mongoose');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
@@ -260,6 +261,86 @@ async function ensureAssignment({ orgId, employeeEmail, client, item, slots }) {
   });
 }
 
+const RANDOM_GMAIL_ADDRESS = 'carenest.qa.mailbox@gmail.com';
+
+/** Random 16-letter Gmail-style app password (no spaces, lowercase). */
+function randomAppPassword() {
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
+  return Array.from(crypto.randomBytes(16))
+    .map((byte) => letters[byte % letters.length])
+    .join('');
+}
+
+/**
+ * Encrypt an app password the same way the app does: ChaCha20-Poly1305 under
+ * SHA-256(clientSecret), packed as `v2:` + base64url(nonce[12] || ct || mac[16]).
+ */
+function encryptAppPasswordV2(password, clientSecret) {
+  const key = crypto.createHash('sha256').update(clientSecret, 'utf8').digest();
+  const nonce = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('chacha20-poly1305', key, nonce);
+  const ciphertext = Buffer.concat([cipher.update(password, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return 'v2:' + Buffer.concat([nonce, ciphertext, tag]).toString('base64url');
+}
+
+/**
+ * Seed the org's Email Settings (Gmail address + app password) with RANDOM
+ * values so the invoicing/claiming/SIL workflows pass their setup gate. No
+ * email is actually sent in QA. The key is wrapped with the server-side wrap
+ * secret so orgMailService can decrypt the password if sending is enabled.
+ */
+async function ensureOrgMailSettings({ organizationId, userEmail, businessName }) {
+  const InvoicingEmailDetail = require('../models/InvoicingEmailDetail');
+  const InvoicingEmailKey = require('../models/InvoicingEmailKey');
+  const { wrap } = require('../utils/invoicingKeyWrap');
+  const orgMailService = require('../services/orgMailService');
+
+  const normalizedEmail = String(userEmail || '').trim().toLowerCase();
+  const appPassword = randomAppPassword();
+  const clientSecret = crypto.randomBytes(32).toString('base64url');
+  const encryptedPassword = encryptAppPasswordV2(appPassword, clientSecret);
+
+  await InvoicingEmailDetail.findOneAndUpdate(
+    { userEmail: normalizedEmail, organizationId: String(organizationId) },
+    {
+      $set: {
+        userEmail: normalizedEmail,
+        organizationId: String(organizationId),
+        invoicingBusinessName: businessName || 'CareNest QA',
+        email: RANDOM_GMAIL_ADDRESS,
+        encryptedPassword,
+        isActive: true,
+      },
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
+  await InvoicingEmailKey.findOneAndUpdate(
+    { userEmail: normalizedEmail, organizationId: String(organizationId) },
+    {
+      $set: {
+        userEmail: normalizedEmail,
+        organizationId: String(organizationId),
+        invoicingBusinessKey: wrap(clientSecret),
+      },
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
+
+  const resolved = await orgMailService.resolveOrgMailCredentials({
+    organizationId: String(organizationId),
+    userEmail: normalizedEmail,
+  });
+  if (!resolved || resolved.email !== RANDOM_GMAIL_ADDRESS || resolved.password !== appPassword) {
+    console.warn(
+      '  email settings: stored but could not be decrypted in this process — ' +
+        'set INVOICING_EMAIL_KEY_WRAP_SECRET in the backend env so the server can unwrap the key',
+    );
+  } else {
+    console.log(`  email settings seeded for ${normalizedEmail}: random Gmail + app password (decrypt verified)`);
+  }
+}
+
 async function seedRegisteredOrg() {
   const org = await Organization.findOne({
     $or: [{ code: REGISTERED_ORG_CODE }, { organizationCode: REGISTERED_ORG_CODE }],
@@ -346,6 +427,11 @@ async function seedRegisteredOrg() {
     { upsert: true, new: true },
   );
   console.log(`  QA admin: ${QA_ADMIN_EMAIL}`);
+  await ensureOrgMailSettings({
+    organizationId: orgId,
+    userEmail: QA_ADMIN_EMAIL,
+    businessName: org.name || 'Onboard Care Co',
+  });
 
   const bandSet = await findModifierBandSet();
   if (!bandSet) throw new Error('Catalogue has no complete modifier-category band set');
@@ -612,6 +698,11 @@ async function seedUnregisteredOrg() {
     },
   );
   console.log(`\nUnregistered org ${UNREGISTERED_ORG_CODE} (${orgId})`);
+  await ensureOrgMailSettings({
+    organizationId: orgId,
+    userEmail: 'qa.pm.owner@mailinator.com',
+    businessName: 'QA Unregistered Provider Services',
+  });
 
   const modifierSet = await findModifierBandSet();
   const blockedSet = await findBandSet('8');
