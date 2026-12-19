@@ -27,9 +27,12 @@
  */
 
 const path = require('path');
+const fs = require('fs');
 const { execFileSync } = require('child_process');
 const mongoose = require('mongoose');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
+const { firebaseConfig } = require('../config/firebase');
+const User = require('../models/User');
 
 const Organization = require('../models/Organization');
 const Client = require('../models/Client');
@@ -55,6 +58,8 @@ const WORKER_EMAIL = 'billing.worker@mailinator.com';
 const SIL_WORKER_EMAIL = 'billing.sil.worker@mailinator.com';
 const UNREG_MODIFIER_EMAIL = 'billing.unreg.modifier@mailinator.com';
 const UNREG_BLOCKED_EMAIL = 'billing.unreg.blocked@mailinator.com';
+const QA_ADMIN_EMAIL = 'billing.qa.admin@mailinator.com';
+const QA_ADMIN_PASSWORD = 'Qa#Billing2026!';
 
 const BAND_RE = /\s-\s(Weekday Daytime|Weekday Evening|Weekday Night|Saturday|Sunday|Public Holiday)$/i;
 
@@ -99,7 +104,16 @@ async function findBandSet(categoryNumber, { highIntensity = false } = {}) {
     byStem.get(stem)[band] = item;
   }
   for (const [stem, map] of byStem.entries()) {
-    if (Object.keys(map).length >= 6) return { stem, items: map };
+    if (Object.keys(map).length >= 6) return { stem, items: map, category: String(categoryNumber) };
+  }
+  return null;
+}
+
+/** First modifier category (participation 4 preferred, then daily living 1) with a full band set. */
+async function findModifierBandSet() {
+  for (const cat of ['4', '1', '15', '9']) {
+    const set = await findBandSet(cat);
+    if (set) return set;
   }
   return null;
 }
@@ -281,10 +295,45 @@ async function seedRegisteredOrg() {
   }
   console.log('  holidays: 25/26 Dec 2026');
 
-  const bandSet = await findBandSet('4');
-  if (!bandSet) throw new Error('Catalogue has no complete participation (cat 4) band set');
+  // QA admin login for API + device verification (Firebase user marked
+  // verified at creation, as with the other QA seeds; the mailbox never
+  // receives mail).
+  const auth = firebaseConfig.getAdmin().auth();
+  let fbUser = null;
+  try {
+    fbUser = await auth.getUserByEmail(QA_ADMIN_EMAIL);
+  } catch {
+    fbUser = await auth.createUser({
+      email: QA_ADMIN_EMAIL,
+      password: QA_ADMIN_PASSWORD,
+      emailVerified: true,
+    });
+  }
+  if (!fbUser.emailVerified) {
+    await auth.updateUser(fbUser.uid, { emailVerified: true });
+  }
+  await User.findOneAndUpdate(
+    { email: QA_ADMIN_EMAIL },
+    {
+      $set: {
+        email: QA_ADMIN_EMAIL,
+        firstName: 'Billing',
+        lastName: 'Admin',
+        role: 'admin',
+        roles: ['admin'],
+        organizationId: orgId,
+        firebaseUid: fbUser.uid,
+        isActive: true,
+      },
+    },
+    { upsert: true, new: true },
+  );
+  console.log(`  QA admin: ${QA_ADMIN_EMAIL}`);
+
+  const bandSet = await findModifierBandSet();
+  if (!bandSet) throw new Error('Catalogue has no complete modifier-category band set');
   const dayItem = bandSet.items['weekday daytime'];
-  console.log(`  band set: ${bandSet.stem}`);
+  console.log(`  band set: ${bandSet.stem} (cat ${bandSet.category})`);
 
   const plan = {
     startDate: new Date('2026-01-01T00:00:00.000Z'),
@@ -547,13 +596,16 @@ async function seedUnregisteredOrg() {
   );
   console.log(`\nUnregistered org ${UNREGISTERED_ORG_CODE} (${orgId})`);
 
-  const modifierSet = await findBandSet('4');
+  const modifierSet = await findModifierBandSet();
   const blockedSet = await findBandSet('8');
-  if (!modifierSet || !blockedSet) {
-    throw new Error('Catalogue missing participation (cat 4) or SIL (cat 8) band sets');
+  const silItems = await findSilSupportItems();
+  if (!modifierSet || (!blockedSet && silItems.length === 0)) {
+    throw new Error('Catalogue missing a modifier band set or SIL (cat 8) hourly items');
   }
   const modifierItem = modifierSet.items['weekday daytime'];
-  const blockedItem = blockedSet.items['weekday daytime'];
+  const blockedItem = blockedSet
+    ? blockedSet.items['weekday daytime']
+    : silItems[0];
   const plan = {
     startDate: new Date('2027-01-01T00:00:00.000Z'),
     endDate: new Date('2027-06-30T00:00:00.000Z'),
@@ -620,6 +672,20 @@ async function main() {
   console.log(`  plan-managed client: ${PLAN_CLIENT_EMAIL}`);
   console.log(`  SIL client: ${SIL_CLIENT_EMAIL}`);
   console.log(`  unregistered org cases: ${UNREG_MODIFIER_EMAIL}, ${UNREG_BLOCKED_EMAIL} (2027-01-05)`);
+
+  const credPath = path.join(__dirname, '../../screenshots/qa-billing-credentials.txt');
+  fs.writeFileSync(
+    credPath,
+    [
+      'QA BILLING + PAYROLL ORG (registered)',
+      `org code: ${REGISTERED_ORG_CODE}  ndisRegistration.isRegistered: true`,
+      `admin: ${QA_ADMIN_EMAIL}  password: ${QA_ADMIN_PASSWORD}`,
+      '',
+      'UNREGISTERED ORG: see qa-unregistered-credentials.txt',
+      '',
+    ].join('\n'),
+  );
+  console.log('  credentials written to', credPath);
   await mongoose.disconnect();
 }
 

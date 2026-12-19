@@ -132,6 +132,17 @@ const invoiceSchema = new mongoose.Schema({
     // trail of the decision. Free-form: entries carry item, rule key,
     // category, reason and timestamp.
     registrationOverrides: mongoose.Schema.Types.Mixed,
+    registrationOverrideReason: String,
+    planBudgetValidation: mongoose.Schema.Types.Mixed,
+    // Client invoice period runs: idempotency key per (client, period) and the
+    // billing period the invoice covers (also used by the NDIS plan-budget gate).
+    periodKey: { type: String, index: true },
+    servicePeriod: {
+      from: Date,
+      to: Date
+    },
+    serviceStart: Date,
+    serviceEnd: Date,
     // Phase 4 → 6: back-reference + billing period for SIL roster-of-care
     // invoices. The (RoC, period) pair is the idempotency key so the same
     // roster week is never billed twice.
