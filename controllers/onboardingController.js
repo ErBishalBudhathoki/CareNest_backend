@@ -273,7 +273,9 @@ class OnboardingController {
         if (!user) {
             return res.status(404).json({ success: false, message: 'Employee not found in this organization' });
         }
-        const record = await OnboardingService.getOnboardingStatus(user._id, orgId);
+        // String() matters: OnboardingService.toSafeString returns '' for a
+        // raw ObjectId instance, which fails OnboardingRecord's ObjectId cast.
+        const record = await OnboardingService.getOnboardingStatus(String(user._id), orgId);
         const superStep = record?.steps?.superannuation || {};
         return res.json({
             success: true,
@@ -307,8 +309,8 @@ class OnboardingController {
         }
         const data = OnboardingController._sanitizeSuperannuationPayload(req.body || {});
         // Ensure the record exists (org-scoped) before updating the step.
-        await OnboardingService.getOnboardingStatus(user._id, orgId);
-        const updated = await OnboardingService.updateStep(user._id, 'superannuation', data);
+        await OnboardingService.getOnboardingStatus(String(user._id), orgId);
+        const updated = await OnboardingService.updateStep(String(user._id), 'superannuation', data);
         logger.business('Employee Superannuation Updated', {
             event: 'employee_superannuation_updated',
             userId: String(user._id),

@@ -167,4 +167,35 @@ describe('OnboardingController.updateEmployeeSuperannuation', () => {
     expect(res.status).toHaveBeenCalledWith(404);
     expect(mockUpdateStep).not.toHaveBeenCalled();
   });
+
+  // Regression: .lean() returns raw ObjectId instances, and
+  // OnboardingService.toSafeString maps an object to '' — which then fails
+  // OnboardingRecord's ObjectId cast with "Invalid ID format".
+  test('passes a string userId to OnboardingService when the doc has an ObjectId _id', async () => {
+    const { Types } = require('mongoose');
+    const oid = new Types.ObjectId();
+    mockUserFindOne.mockReturnValue(leanChain({ _id: oid }));
+    mockGetOnboardingStatus.mockResolvedValue({ userId: String(oid) });
+    mockUpdateStep.mockResolvedValue({
+      steps: { superannuation: { fundName: 'Rest Super' } },
+    });
+
+    const r = req();
+    await OnboardingController.getEmployeeSuperannuation(r, mockRes());
+    await flush();
+    expect(mockGetOnboardingStatus).toHaveBeenCalledWith(String(oid), 'org1');
+    expect(typeof mockGetOnboardingStatus.mock.calls[0][0]).toBe('string');
+
+    await OnboardingController.updateEmployeeSuperannuation(
+      req({ body: { fundName: 'Rest Super' } }),
+      mockRes(),
+    );
+    await flush();
+    expect(mockUpdateStep).toHaveBeenCalledWith(
+      String(oid),
+      'superannuation',
+      { fundName: 'Rest Super' },
+    );
+    expect(typeof mockUpdateStep.mock.calls[0][0]).toBe('string');
+  });
 });
