@@ -312,7 +312,7 @@ async function seedRegisteredOrg() {
   if (!fbUser.emailVerified) {
     await auth.updateUser(fbUser.uid, { emailVerified: true });
   }
-  await User.findOneAndUpdate(
+  const qaAdmin = await User.findOneAndUpdate(
     { email: QA_ADMIN_EMAIL },
     {
       $set: {
@@ -324,6 +324,23 @@ async function seedRegisteredOrg() {
         organizationId: orgId,
         firebaseUid: fbUser.uid,
         isActive: true,
+      },
+    },
+    { upsert: true, new: true },
+  );
+  // Org-scoped API middleware authorises through the UserOrganization
+  // membership, not just the User.organizationId column.
+  const UserOrganization = require('../models/UserOrganization');
+  await UserOrganization.findOneAndUpdate(
+    { userId: qaAdmin._id, organizationId: org._id },
+    {
+      $set: {
+        userId: qaAdmin._id,
+        organizationId: org._id,
+        role: 'admin',
+        permissions: ['read', 'write', 'delete', 'manage_users', 'manage_billing'],
+        isActive: true,
+        lastAccessedAt: new Date(),
       },
     },
     { upsert: true, new: true },
