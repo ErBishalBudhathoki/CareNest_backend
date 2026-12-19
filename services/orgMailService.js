@@ -111,7 +111,10 @@ async function resolveOrgMailCredentials({ organizationId, userEmail }) {
   if (!keyDoc || !keyDoc.invoicingBusinessKey) return null;
 
   const clientSecret = unwrap(keyDoc.invoicingBusinessKey);
-  const password = decryptAppPassword(detail.encryptedPassword, clientSecret);
+  // Gmail displays app passwords in 4-letter groups; SMTP expects the 16
+  // characters without whitespace. Strip any spaces/tabs so a password saved
+  // as 'abcd efgh ijkl mnop' still authenticates.
+  const password = decryptAppPassword(detail.encryptedPassword, clientSecret).replace(/\s+/g, '');
   if (!password) return null;
 
   return { email: detail.email, password };

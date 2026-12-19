@@ -288,15 +288,18 @@ function encryptAppPasswordV2(password, clientSecret) {
 
 /**
  * Seed the org's Email Settings (Gmail address + app password) with RANDOM
- * values so the invoicing/claiming/SIL workflows pass their setup gate. No
- * email is actually sent in QA. The key is wrapped with the server-side wrap
- * secret so orgMailService can decrypt the password if sending is enabled.
+ * values so the invoicing/claiming/SIL workflows pass their setup gate.
+ *
+ * Email Settings are owned by the organisation and configured by an admin in
+ * the app (Email Settings screen); this seed only bootstraps a placeholder
+ * when none exists. An existing active configuration is never overwritten
+ * (so a real mailbox configured in the app survives re-seeding) unless
+ * SEED_RESET_EMAIL=1 is explicitly set.
  */
 async function ensureOrgMailSettings({
   organizationId,
   userEmail,
   businessName,
-  useRealMailbox = false,
 }) {
   const InvoicingEmailDetail = require('../models/InvoicingEmailDetail');
   const InvoicingEmailKey = require('../models/InvoicingEmailKey');
@@ -304,23 +307,25 @@ async function ensureOrgMailSettings({
   const orgMailService = require('../services/orgMailService');
 
   const normalizedEmail = String(userEmail || '').trim().toLowerCase();
+  const forceReset = process.env.SEED_RESET_EMAIL === '1';
 
-  // With SEED_REAL_MAIL=1, use the real Gmail mailbox + app password from the
-  // environment (ADMIN_EMAIL/OWNER_EMAIL + APP_PASSWORD) so email delivery can
-  // be tested end-to-end. Otherwise seed random, non-deliverable credentials.
-  const envMailbox = String(
-    process.env.ADMIN_EMAIL || process.env.OWNER_EMAIL || '',
-  )
-    .trim()
-    .toLowerCase();
-  // Gmail displays app passwords in 4-letter groups; strip whitespace so SMTP
-  // auth receives the 16-character password.
-  const envAppPassword = String(process.env.APP_PASSWORD || '').replace(/\s+/g, '');
-  const usingRealMailbox = Boolean(
-    useRealMailbox && envMailbox && envAppPassword,
-  );
-  const mailboxEmail = usingRealMailbox ? envMailbox : RANDOM_GMAIL_ADDRESS;
-  const appPassword = usingRealMailbox ? envAppPassword : randomAppPassword();
+  const existingDetail = await InvoicingEmailDetail.findOne({
+    userEmail: normalizedEmail,
+    organizationId: String(organizationId),
+    isActive: true,
+  }).lean();
+  const existingKey = await InvoicingEmailKey.findOne({
+    userEmail: normalizedEmail,
+    organizationId: String(organizationId),
+  }).lean();
+  if (!forceReset && existingDetail && existingKey?.invoicingBusinessKey) {
+    console.log(
+      `  email settings for ${normalizedEmail}: existing configuration kept`,
+    );
+    return;
+  }
+
+  const appPassword = randomAppPassword();
   const clientSecret = crypto.randomBytes(32).toString('base64url');
   const encryptedPassword = encryptAppPasswordV2(appPassword, clientSecret);
 
@@ -331,7 +336,7 @@ async function ensureOrgMailSettings({
         userEmail: normalizedEmail,
         organizationId: String(organizationId),
         invoicingBusinessName: businessName || 'CareNest QA',
-        email: mailboxEmail,
+        email: RANDOM_GMAIL_ADDRESS,
         encryptedPassword,
         isActive: true,
       },
@@ -354,18 +359,14 @@ async function ensureOrgMailSettings({
     organizationId: String(organizationId),
     userEmail: normalizedEmail,
   });
-  if (!resolved || resolved.email !== mailboxEmail || resolved.password !== appPassword) {
+  if (!resolved || resolved.email !== RANDOM_GMAIL_ADDRESS || resolved.password !== appPassword) {
     console.warn(
       '  email settings: stored but could not be decrypted in this process — ' +
         'set INVOICING_EMAIL_KEY_WRAP_SECRET in the backend env so the server can unwrap the key',
     );
   } else {
     console.log(
-      `  email settings seeded for ${normalizedEmail}: ${
-        usingRealMailbox
-          ? 'real env mailbox + app password'
-          : 'random Gmail + app password'
-      } (decrypt verified)`,
+      `  email settings seeded for ${normalizedEmail}: random Gmail + app password (decrypt verified)`,
     );
   }
 }
@@ -510,7 +511,6 @@ async function seedRegisteredOrg() {
     organizationId: orgId,
     userEmail: QA_ADMIN_EMAIL,
     businessName: org.name || 'Onboard Care Co',
-    useRealMailbox: process.env.SEED_REAL_MAIL === '1',
   });
 
   // Fallback base rate so Enhanced/Auto invoice generation can price items
