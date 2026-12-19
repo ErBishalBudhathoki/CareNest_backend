@@ -115,3 +115,71 @@ Also fix `POST /api/invoices/:invoiceId/share`: `shareMethod: 'email'` delegates
 - Backend unit tests: `documentSendService` (all types, recipient resolution incl. plan manager, missing settings, SMTP failure, dedupe, size/empty validation, cross-org, audit stamps), controller/route guard test, share-email delegation.
 - Flutter tests: `SendDocumentSheet` widget tests (prefilled recipient, validation, missing settings shortcut, success/duplicate/error/retry, double-tap), service/model tests, updated existing invoice/payslip tests.
 - Deploy backend to `dev`, rerun seed (Email Settings exist), emulator verification of each wired surface (light + dark where UI changed), including honest SMTP failure with the random QA mailbox and success state via mocked/unit tests.
+
+---
+
+# Implementation & verification report
+
+## Backend delivered
+
+- `services/documentSendService.js` — `sendDocument({organizationId, userEmail, type, documentId, recipientEmail, message, …})`:
+  - Types: `invoice`, `payslip`, `payroll_export`, `claim_batch`, `timesheet`, `generic`.
+  - Recipient resolution: invoice → `billing.recipientDetails.email` → `billingRoutingService.resolveBillingRecipient(client)` → client email → invoice client email; payslip → employee email; payroll export / claim batch → acting admin email; timesheet / generic → explicit recipient. Explicit override validated (400 `INVALID_RECIPIENT`); no recipient → 400 `RECIPIENT_REQUIRED` (never silently emails the admin).
+  - Attachments: invoice uses supplied `pdfBase64` or stored artifact via `InvoiceManagementService.getInvoicePdf`; payslip/timesheet require supplied PDF; payroll export uses stored `csv` or supplied CSV; claim batch uses supplied CSV or inline `fileRef` (R2-only batches need the CSV content, which the app supplies); generic accepts `contentBase64`/`pdfBase64` PDF or CSV. Empty → 422 `ATTACHMENT_REQUIRED`; >15 MB → 413 `ATTACHMENT_TOO_LARGE`; non-PDF/CSV extension → 400 `UNSUPPORTED_ATTACHMENT`.
+  - Transport: `orgMailService.sendOrgMail` (org Gmail mailbox) with SMTP timeouts (`connectionTimeout`/`greetingTimeout` 15 s, `socketTimeout` 20 s); `EMAIL_SETTINGS_MISSING` → 409; SMTP failure → 502 `EMAIL_SEND_FAILED` with the provider message; delivery-ledger claim released on failure.
+  - Dedupe: `invoiceEmailDeliveryLog` keyed on `type|documentId|recipient|fileName|sha256(content)`; duplicate → 200 with `duplicate: true` and no second send.
+  - Context: HTML + plain-text email with document-specific rows (invoice number/period/total/due/funding; payslip employee/period/gross/tax/net; payroll export period/employees/totals; claim batch/period/lines/total; timesheet employee/period/hours) and the admin's optional note (HTML-escaped).
+  - Audit stamps: invoice `workflow.status = 'sent'` (when generated), `metadata.lastEmailedAt/To`, `billing.recipientDetails.dispatched*`, `auditTrail.changeHistory` entry; payslip `delivery.lastSentAt/lastSentTo/sentCount` (new schema fields).
+- `controllers/documentController.js`, `routes/documentRoutes.js` mounted at `/api/documents` (`POST /api/documents/send`), guarded by `authenticateUser + organizationContextMiddleware + requireMatchingOrganization + requireAdminSurface` + 60/15 min rate limit + validator.
+- `POST /api/invoices/:invoiceId/share`: `shareMethod: 'email'` now delegates to `documentSendService` (actually emails the invoice PDF and returns `sentTo`); link sharing passes the correct `sharedWith`/`sharedBy` shape so share history records the recipient.
+- `services/orgMailService.js`: SMTP timeouts added; returns `{success, messageId}`.
+- `models/Payslip.js`: `delivery` sub-document.
+
+## App delivered
+
+- `lib/app/features/documents/models/document_send_result.dart`, `services/document_send_service.dart`, `widgets/send_document_sheet.dart`, `helpers/invoice_send_helper.dart`; `ApiMethod.sendDocument`.
+- Send sheet: document/context/attachment summary, prefilled recipient + suggestion chips, optional note, client-side email validation, busy guard, success / already-sent / error states, Retry, and "Open Email Settings" shortcut on `EMAIL_SETTINGS_MISSING`.
+- Wired surfaces:
+  - Invoice list: new Send action (stored/local PDF, client or plan-manager recipient); Share now opens the system share sheet with the invoice link and shows feedback (was a silent no-op).
+  - Invoice detail: new full-width SEND INVOICE action; share dialog's Email option opens the Send sheet instead of the generic OS share sheet.
+  - Enhanced / Auto invoices: emails go to the billed party (`billTo.email` → client → employee → admin fallback) via the unified endpoint when the invoice id is known (legacy endpoint fallback otherwise); invoice id now retained from persistence.
+  - Payslips: SEND TO EMPLOYEE in the detail sheet (admin only) with employee email prefilled.
+  - Payroll exports: SEND on each generated export (stored CSV, admin email prefilled).
+  - NDIS claim CSV: SEND on the generated CSV card (CSV content + batch id, admin email prefilled).
+  - Timesheet export: Save PDF (system picker) / Share PDF sheet replaces the raw-path snackbar.
+  - PDF viewer and client portal invoice PDF: real system save picker with neutral cancel (removed Android zip-then-share and share-as-download); removed the unnecessary storage-permission gate on invoice PDF share.
+  - Claim CSV send sheet formats period dates as `YYYY-MM-DD`.
+
+## Edge cases exercised
+
+- Invalid recipient → inline validation, no request.
+- Missing recipient (document without email) → blocked, recipient required.
+- Random Gmail credentials → real Gmail 535 surfaced verbatim with Retry; nothing marked sent; delivery claim released.
+- Duplicate delivery → "ALREADY SENT" state, no second send.
+- Missing/empty PDF, oversize attachment, unsupported extension → explicit errors (unit tests).
+- Cross-org / deleted document → 404; admin-only guard (unit tests).
+- Missing Email Settings → 409 + in-sheet shortcut to Email Settings (widget test).
+- Double-tap while sending → single request (widget test).
+- Save picker cancel → neutral "Save cancelled".
+
+## Tests
+
+- Backend: `tests/unit/documentSendService.test.js` (18 tests), `tests/unit/documentController.test.js` (5 tests); full unit suite **1564 passed**.
+- Flutter: `test/app/features/documents/document_send_service_test.dart` (6), `send_document_sheet_test.dart` (8), updated `send_invoice_service_test.dart` (documentId path) and `payslips_view_test.dart` (Send button admin/employee); related suites **144 passed**, `flutter analyze` clean.
+
+## Emulator verification (registered QA admin; light + dark)
+
+- Payslips → detail → SEND TO EMPLOYEE: sheet showed `Payslip_Pat_Perm_2026-12-14_2026-12-27.pdf · 5.3 KB`, recipient prefilled `payroll.perm@mailinator.com`; invalid email blocked with "Enter a valid email address"; valid send reached `/api/documents/send` (payload with pdfBase64 + note) and surfaced the Gmail 535 error with RETRY SEND (light + dark screenshots).
+- Invoice List → Send invoice: sheet showed `invoice_INVVPM6210FL.pdf · 5.7 KB` (stored artifact fetched by backend), recipient prefilled client email, suggestion chip; send surfaced 535.
+- Invoice List → Share: opened the Android share chooser with the invoice link text (previously no-op).
+- Payroll Export → SEND: sheet showed the stored CSV (`1.8 KB`, 3 employees, gross $5,047) with admin email prefilled; send surfaced 535.
+- NDIS Claiming → generate 19–25 Dec batch (4 lines, $2,045) → Send CSV: sheet showed `claim_batch_712c553a.csv · 726 B` with admin email prefilled; send surfaced 535.
+
+## Known limitations / follow-ups
+
+- Actual delivery requires a real Gmail address + app password in Email Settings; with the seeded random credentials every send honestly fails at Gmail auth (535).
+- R2-only claim batches need the CSV supplied by the app (the generated-CSV card does); historical batches without inline CSV would need a backend download route (none exists today).
+- The invoice share link (`/shared-invoice/<token>`) still has no public server route (pre-existing); email/PDF sending is the reliable delivery path.
+- Service agreements keep the existing portal "send for signature" flow and share sheet; they are not wired to the generic Send sheet.
+- Timesheet email send is not exposed (employee-facing screen, backend send is admin-only); Save/Share fixed.
+- Communication Hub SMS/email and bulk `send-messages` remain text-message stubs, outside this document-delivery scope.
