@@ -54,6 +54,8 @@ const PERIOD_TO = '2026-12-27';
 
 const NDIA_CLIENT_EMAIL = 'billing.ndia.client@mailinator.com';
 const PLAN_CLIENT_EMAIL = 'billing.plan.client@mailinator.com';
+const FLOW_CLIENT_EMAIL = 'invoice.flow.client@mailinator.com';
+const FLOW_EMPLOYEE_EMAIL = 'roiraket@guerrillamailblock.com';
 const SIL_CLIENT_EMAIL = 'billing.sil.client@mailinator.com';
 const WORKER_EMAIL = 'billing.worker@mailinator.com';
 const SIL_WORKER_EMAIL = 'billing.sil.worker@mailinator.com';
@@ -427,11 +429,73 @@ async function seedRegisteredOrg() {
     { upsert: true, new: true },
   );
   console.log(`  QA admin: ${QA_ADMIN_EMAIL}`);
+
+  // Bank details + issuer profile so Enhanced/Auto invoice generation can
+  // build valid invoices for the QA organisation.
+  const bankDetailsCol = mongoose.connection.collection('bankDetails');
+  for (const userEmail of [QA_ADMIN_EMAIL, FLOW_EMPLOYEE_EMAIL]) {
+    await bankDetailsCol.updateOne(
+      { userEmail, organizationId: orgId },
+      {
+        $set: {
+          userEmail,
+          organizationId: orgId,
+          bankName: 'QA Bank',
+          accountName: 'Onboard Care Co',
+          bsb: '062000',
+          accountNumber: '12345678',
+          updatedAt: new Date(),
+        },
+      },
+      { upsert: true },
+    );
+  }
+  await mongoose.connection.collection('adminInvoiceProfiles').updateOne(
+    { organizationId: orgId, isActive: true },
+    {
+      $set: {
+        organizationId: orgId,
+        businessName: org.name || 'Onboard Care Co',
+        businessAddress: '1 QA Lane, Sydney NSW 2000',
+        contactEmail: QA_ADMIN_EMAIL,
+        contactPhone: '0400000001',
+        taxIdentifiers: { abn: '53004085616' },
+        bankDetails: {
+          bankName: 'QA Bank',
+          accountName: 'Onboard Care Co',
+          bsb: '062000',
+          accountNumber: '12345678',
+        },
+        isActive: true,
+        updatedAt: new Date(),
+      },
+      $setOnInsert: { createdAt: new Date() },
+    },
+    { upsert: true },
+  );
   await ensureOrgMailSettings({
     organizationId: orgId,
     userEmail: QA_ADMIN_EMAIL,
     businessName: org.name || 'Onboard Care Co',
   });
+
+  // Fallback base rate so Enhanced/Auto invoice generation can price items
+  // that have no client/org-specific custom price.
+  const PricingSettings = require('../models/PricingSettings');
+  await PricingSettings.findOneAndUpdate(
+    { organizationId: orgId },
+    {
+      $set: {
+        organizationId: orgId,
+        fallbackBaseRate: 70,
+        enablePriceValidation: true,
+        isActive: true,
+        updatedAt: new Date(),
+      },
+    },
+    { upsert: true },
+  );
+  console.log('  pricing settings: fallbackBaseRate 70');
 
   const bandSet = await findModifierBandSet();
   if (!bandSet) throw new Error('Catalogue has no complete modifier-category band set');
@@ -497,6 +561,31 @@ async function seedRegisteredOrg() {
     shiftRecord({ orgId, employeeEmail: WORKER_EMAIL, client: planClient, assignment: planAssignment, item: dayItem, dateKey: '2026-12-14', startLocal: '2026-12-14T09:00:00', endLocal: '2026-12-14T12:00:00' }),
   ]);
   console.log('  plan-managed client: assignment + 1 worked time');
+
+  // ---- employee-invoice flow client (assigned to the seeded payroll employee) ----
+  const flowClient = await ensureClient(orgId, {
+    email: FLOW_CLIENT_EMAIL,
+    first: 'Flo',
+    last: 'Flow',
+    fundingType: 'plan_managed',
+    ndisNumber: '430553456',
+  });
+  const flowAssignment = await ensureAssignment({
+    orgId,
+    employeeEmail: FLOW_EMPLOYEE_EMAIL,
+    client: flowClient,
+    item: dayItem,
+    slots: [
+      { date: '2026-12-14', startTime: '09:00', endTime: '17:00', break: '00:30' },
+      { date: '2026-12-19', startTime: '09:00', endTime: '13:00', break: 'No' },
+    ],
+  });
+  await WorkedTime.deleteMany({ organizationId: orgId, clientEmail: FLOW_CLIENT_EMAIL });
+  await WorkedTime.insertMany([
+    shiftRecord({ orgId, employeeEmail: FLOW_EMPLOYEE_EMAIL, client: flowClient, assignment: flowAssignment, item: dayItem, dateKey: '2026-12-14', startLocal: '2026-12-14T09:00:00', endLocal: '2026-12-14T17:00:00', breakMinutes: 30 }),
+    shiftRecord({ orgId, employeeEmail: FLOW_EMPLOYEE_EMAIL, client: flowClient, assignment: flowAssignment, item: dayItem, dateKey: '2026-12-19', startLocal: '2026-12-19T09:00:00', endLocal: '2026-12-19T13:00:00' }),
+  ]);
+  console.log('  invoice flow client: assignment + 2 worked times for ' + FLOW_EMPLOYEE_EMAIL);
 
   // ---- SIL client ----
   const silClient = await ensureClient(orgId, {
