@@ -79,6 +79,11 @@ const payslipSchema = new mongoose.Schema(
     },
     generatedBy: { type: String, default: '' },
     generatedAt: { type: Date, default: Date.now },
+    delivery: {
+      lastSentAt: { type: Date, default: null },
+      lastSentTo: { type: String, default: '' },
+      sentCount: { type: Number, default: 0 },
+    },
   },
   {
     timestamps: true,

@@ -146,9 +146,14 @@ async function sendOrgMail({
     port: GMAIL_PORT,
     secure: true,
     auth: { user: credentials.email, pass: credentials.password },
+    // Fail fast instead of hanging the request when Gmail is unreachable or
+    // rejects the app password.
+    connectionTimeout: 15000,
+    greetingTimeout: 15000,
+    socketTimeout: 20000,
   });
 
-  await transporter.sendMail({
+  const info = await transporter.sendMail({
     from: `"Carenest" <${credentials.email}>`,
     to,
     subject,
@@ -156,7 +161,7 @@ async function sendOrgMail({
     text,
     attachments,
   });
-  return true;
+  return { success: true, messageId: (info && info.messageId) || null };
 }
 
 module.exports = {

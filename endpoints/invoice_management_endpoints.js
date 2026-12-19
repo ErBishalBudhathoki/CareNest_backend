@@ -197,16 +197,41 @@ async function shareInvoice(req, res) {
       });
     }
 
-    // Prepare share options
+    // Email sharing sends the actual invoice PDF through the organisation's
+    // Gmail mailbox (Email Settings); link sharing mints a share token.
+    if (shareMethod === 'email') {
+      const documentSendService = require('../services/documentSendService');
+      const emailResult = await documentSendService.sendDocument({
+        organizationId: String(organizationId),
+        userEmail: userEmail || req.user?.email || '',
+        actor: userEmail || req.user?.email || 'system',
+        type: 'invoice',
+        documentId: invoiceId,
+        recipientEmail: recipientEmail || null,
+        message: message || null,
+      });
+      if (!emailResult.success) {
+        const { statusCode, ...payload } = emailResult;
+        return res.status(Number(statusCode) || 500).json(payload);
+      }
+      return res.json({
+        success: true,
+        message: emailResult.message || 'Invoice emailed',
+        data: emailResult.data,
+      });
+    }
+
+    // Link sharing
     const shareOptions = {
+      sharedWith: recipientEmail ? [recipientEmail] : [],
+      permissions: 'view',
+      expiryDays,
+      sharedBy: userEmail || req.user?.email || '',
       shareMethod,
       recipientEmail,
-      userEmail,
       message,
-      expiryDays
     };
 
-    // Use service to share invoice
     const result = await invoiceManagementService.shareInvoice(
       invoiceId,
       organizationId,

@@ -89,6 +89,7 @@ const financialIntelligenceRoutes = require('./financialIntelligenceRoutes'); //
 const careIntelligenceRoutes = require('./careIntelligenceRoutes'); // Care intelligence
 const invoicingEmailLegacyRoutes = require('./invoicingEmailLegacyRoutes'); // Legacy invoicing email endpoints
 const trainingComplianceRoutes = require('./trainingComplianceRoutes'); // Training & compliance hub routes
+const documentRoutes = require('./documentRoutes'); // Unified document email delivery
 
 // Mount Routes
 
@@ -124,6 +125,7 @@ router.use('/admin-invoice-profile', adminInvoiceProfileRoutes);
 router.use('/leave', leaveRoutes);
 router.use('/requests', requestRoutes);
 router.use('/trips', tripRoutes);
+router.use('/documents', documentRoutes);
 router.use('/payroll', payrollRoutes);
 router.use('/reminders', timesheetReminderRoutes);
 router.use('/earnings', earningsRoutes);
