@@ -1139,3 +1139,123 @@ describe('NDISClaimResultsService remittance parsing', () => {
     expect(lineSave).toHaveBeenCalled();
   });
 });
+
+describe('NDISClaimService — registration gate and state-aware price validation', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    priceValidationService.validatePrice.mockResolvedValue({ isValid: true });
+    Client.find.mockReturnValue(
+      lean([
+        {
+          _id: 'c1',
+          fundingType: 'ndia_managed',
+          ndisNumber: '430123456',
+          clientState: 'VIC',
+        },
+      ]),
+    );
+    Invoice.find.mockReturnValue(
+      lean([
+        {
+          _id: 'inv1',
+          clientId: 'c1',
+          createdAt: new Date('2026-04-01T00:00:00Z'),
+          lineItems: [
+            {
+              supportItemNumber: '01_011_0107_1_1',
+              quantity: 8,
+              price: 81.27,
+              unit: 'H',
+              date: new Date('2026-04-01T00:00:00Z'),
+            },
+          ],
+        },
+      ]),
+    );
+    ClaimLine.find.mockReturnValue(lean([]));
+    ClaimBatch.create.mockImplementation(async (doc) => ({ _id: 'b1', ...doc, save: jest.fn() }));
+    ClaimLine.insertMany.mockResolvedValue([]);
+    isR2Configured.mockReturnValue(false);
+    uploadBufferToR2.mockReset();
+  });
+
+  test('rejects claim batches for an unregistered organisation', async () => {
+    Organization.findOne.mockResolvedValue({
+      ndisRegistration: { registrationNumber: '405000123', status: 'unregistered' },
+      abn: VALID_ABN,
+    });
+    await expect(
+      ndisClaimService.generateBatch('org1', { from: '2026-04-01', to: '2026-04-30' }),
+    ).rejects.toMatchObject({ code: 'CLAIM_REQUIRES_REGISTERED_ORG', statusCode: 403 });
+    expect(ClaimBatch.create).not.toHaveBeenCalled();
+  });
+
+  test('treats an org that is still applying as not registered', async () => {
+    Organization.findOne.mockResolvedValue({
+      ndisRegistration: { registrationNumber: '405000123', status: 'applying' },
+      abn: VALID_ABN,
+    });
+    await expect(
+      ndisClaimService.generateBatch('org1', { from: '2026-04-01', to: '2026-04-30' }),
+    ).rejects.toMatchObject({ code: 'CLAIM_REQUIRES_REGISTERED_ORG' });
+  });
+
+  test('requires a registration number (validation error when missing)', async () => {
+    Organization.findOne.mockResolvedValue({
+      ndisRegistration: {},
+      abn: VALID_ABN,
+    });
+    await expect(
+      ndisClaimService.generateBatch('org1', { from: '2026-04-01', to: '2026-04-30' }),
+    ).rejects.toMatchObject({ code: 'CLAIM_VALIDATION_FAILED' });
+  });
+
+  test('validates prices against the participant state instead of hard-coded NSW', async () => {
+    Organization.findOne.mockResolvedValue({
+      ndisRegistration: { registrationNumber: '405000123' },
+      abn: VALID_ABN,
+      address: { state: 'NSW' },
+    });
+    await ndisClaimService.generateBatch('org1', { from: '2026-04-01', to: '2026-04-30' });
+    expect(priceValidationService.validatePrice).toHaveBeenCalledWith(
+      '01_011_0107_1_1',
+      81.27,
+      'VIC',
+      'standard',
+      expect.any(Date),
+      expect.objectContaining({ organizationId: 'org1' }),
+    );
+  });
+
+  test('validateLines uses the line state when provided', async () => {
+    await ndisClaimService.validateLines(
+      [
+        {
+          claimReference: 'r1',
+          ndisNumber: '430123456',
+          supportNumber: '01_011_0107_1_1',
+          isHourly: true,
+          quantity: 0,
+          hours: 1,
+          unitPrice: 10,
+          gstCode: 'P2',
+          claimType: 'STANDARD',
+          cancellationReason: '',
+          participantApproved: 'Y',
+          requestedAmount: 10,
+          state: 'QLD',
+          serviceDate: new Date('2026-04-01T00:00:00Z'),
+        },
+      ],
+      { registrationNumber: '405000123', abn: VALID_ABN, orgState: 'NSW' },
+    );
+    expect(priceValidationService.validatePrice).toHaveBeenCalledWith(
+      '01_011_0107_1_1',
+      10,
+      'QLD',
+      'standard',
+      expect.any(Date),
+      expect.objectContaining({ organizationId: undefined }),
+    );
+  });
+});

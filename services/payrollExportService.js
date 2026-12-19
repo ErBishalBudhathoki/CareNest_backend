@@ -667,7 +667,10 @@ class PayrollExportService {
     try {
       const mongoose = require('mongoose');
       const objectIds = activeIds.filter((id) => mongoose.Types.ObjectId.isValid(id));
-      const records = await OnboardingRecord.find({ userId: { $in: objectIds } }).lean();
+      const records = await OnboardingRecord.find({
+        organizationId: orgId,
+        userId: { $in: objectIds },
+      }).lean();
       for (const record of records) {
         onboardingByUserId[String(record.userId)] = record;
       }

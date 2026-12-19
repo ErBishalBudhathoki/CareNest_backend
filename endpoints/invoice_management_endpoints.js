@@ -1195,6 +1195,65 @@ async function attachInvoicePdf(req, res) {
   }
 }
 
+
+/**
+ * Generate client invoices for a billing period (worked times → NDIS time-band
+ * segments → band-specific support items, plus SIL rosters of care).
+ * Body: { from, to, clientEmails?, persist?, allowBlockedItems?, overrideReason?, silMode? }
+ */
+async function generatePeriodInvoices(req, res) {
+  try {
+    const organizationId =
+      req.organizationContext?.organizationId ||
+      req.user?.organizationId ||
+      req.body?.organizationId;
+    if (!organizationId) {
+      return res.status(400).json({
+        success: false,
+        errorCode: 'ORG_CONTEXT_REQUIRED',
+        error: 'Organization context is required'
+      });
+    }
+    const {
+      from,
+      to,
+      clientEmails,
+      persist = true,
+      allowBlockedItems = false,
+      overrideReason = '',
+      silMode
+    } = req.body || {};
+
+    const clientInvoicePeriodService = require('../services/clientInvoicePeriodService');
+    const result = await clientInvoicePeriodService.generatePeriodInvoices({
+      organizationId,
+      from,
+      to,
+      clientEmails: Array.isArray(clientEmails) ? clientEmails : null,
+      persist: persist !== false,
+      allowBlockedItems: allowBlockedItems === true,
+      overrideReason,
+      actor: req.user?.email || 'period_run',
+      ...(silMode ? { silMode } : {})
+    });
+
+    if (!result.success) {
+      const clientError = ['INVALID_PERIOD', 'OVERRIDE_REASON_REQUIRED', 'ORGANIZATION_REQUIRED'].includes(
+        result.errorCode
+      );
+      return res.status(clientError ? 400 : 500).json(result);
+    }
+    return res.json(result);
+  } catch (error) {
+    logger.error('Error generating period invoices:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'Failed to generate period invoices',
+      details: error.message
+    });
+  }
+}
+
 module.exports = {
   getInvoicesList,
   getInvoiceDetails,
@@ -1203,5 +1262,6 @@ module.exports = {
   getInvoiceStats,
   createInvoice,
   updatePaymentStatus,
-  attachInvoicePdf
+  attachInvoicePdf,
+  generatePeriodInvoices
 };

@@ -19,7 +19,8 @@ const {
   createInvoice,
   updatePaymentStatus,
   getInvoiceStats,
-  attachInvoicePdf
+  attachInvoicePdf,
+  generatePeriodInvoices
 } = require('../endpoints/invoice_management_endpoints');
 const { Invoice } = require('../models/Invoice');
 
@@ -249,6 +250,27 @@ router.get(
   statsValidation,
   handleValidationErrors,
   getInvoiceStats
+);
+
+
+// Period close: generate client invoices from worked times (time-band aware)
+router.post(
+  '/invoice/period-generate',
+  authenticateUser,
+  requireAdmin,
+  organizationContextMiddleware,
+  requireEntitlement('create_invoice'),
+  standardLimiter,
+  [
+    body('from').notEmpty().withMessage('from is required'),
+    body('to').notEmpty().withMessage('to is required'),
+    body('clientEmails').optional().isArray().withMessage('clientEmails must be an array'),
+    body('persist').optional().isBoolean().withMessage('persist must be a boolean'),
+    body('allowBlockedItems').optional().isBoolean().withMessage('allowBlockedItems must be a boolean'),
+    body('overrideReason').optional().isString().isLength({ max: 500 }),
+  ],
+  handleValidationErrors,
+  generatePeriodInvoices
 );
 
 module.exports = router;

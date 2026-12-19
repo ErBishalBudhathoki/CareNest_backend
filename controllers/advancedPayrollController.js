@@ -170,254 +170,48 @@ class AdvancedPayrollController {
         });
       }
 
-      const {
-        periodStart,
-        periodEndExclusive,
-        periodLabel,
-        rangeStartIso,
-        rangeEndIso
-      } = range;
-      const periodEndInclusive = new Date(periodEndExclusive.getTime() - 1);
-
-      // Employee invoices are the source of truth for payroll generation.
-      // We include createdAt fallbacks for legacy data where line-item dates were not persisted.
-      const employeeInvoices = await Invoice.find({
+      const payslipService = require('../services/payslipService');
+      const result = await payslipService.generatePayslips({
         organizationId,
-        'metadata.invoiceType': 'employee',
-        'deletion.isDeleted': { $ne: true },
-        $or: [
-          { 'lineItems.date': { $gte: periodStart, $lt: periodEndExclusive } },
-          { 'auditTrail.createdAt': { $gte: periodStart, $lt: periodEndExclusive } },
-          { createdAt: { $gte: periodStart, $lt: periodEndExclusive } }
-        ]
-      }).lean();
-
-      if (employeeInvoices.length === 0) {
-        return res.status(200).json({
-          success: true,
-          message: 'No employee invoices found for the selected period.',
-          data: {
-            organizationId,
-            period: periodLabel,
-            dateRange: {
-              startDate: rangeStartIso,
-              endDate: rangeEndIso
-            },
-            sourceInvoiceCount: 0,
-            payslipsGenerated: 0,
-            employeesProcessed: 0,
-            skippedInvoices: 0
-          }
-        });
-      }
-
-      const candidateEmployeeIds = new Set();
-      const candidateEmployeeEmails = new Set();
-
-      for (const invoice of employeeInvoices) {
-        const profile = this._extractEmployeeProfile(invoice);
-        if (profile.employeeId && mongoose.Types.ObjectId.isValid(profile.employeeId)) {
-          candidateEmployeeIds.add(profile.employeeId);
-        }
-        if (profile.employeeEmail) {
-          candidateEmployeeEmails.add(profile.employeeEmail.toLowerCase());
-        }
-      }
-
-      let users = [];
-      const userLookupConditions = [
-        ...(candidateEmployeeIds.size > 0
-          ? [{ _id: { $in: Array.from(candidateEmployeeIds) } }]
-          : []),
-        ...(candidateEmployeeEmails.size > 0
-          ? [{ email: { $in: Array.from(candidateEmployeeEmails) } }]
-          : [])
-      ];
-
-      if (userLookupConditions.length > 0) {
-        users = await User.find({
-          organizationId,
-          $or: userLookupConditions
-        }, 'firstName lastName email').lean();
-      }
-
-      const usersById = new Map(
-        users.map((user) => [user._id.toString(), user])
-      );
-      const usersByEmail = new Map(
-        users
-          .filter((user) => typeof user.email === 'string')
-          .map((user) => [user.email.toLowerCase(), user])
-      );
-
-      const aggregatedByEmployee = new Map();
-      const skippedInvoices = [];
-
-      for (const invoice of employeeInvoices) {
-        const profile = this._extractEmployeeProfile(invoice);
-        const resolvedUser = this._resolveEmployeeUser(profile, usersById, usersByEmail);
-
-        if (!resolvedUser) {
-          skippedInvoices.push({
-            invoiceNumber: invoice.invoiceNumber || '',
-            reason: 'Unable to resolve employee identity from invoice payload.'
-          });
-          continue;
-        }
-
-        const totals = this._extractInvoicePayrollTotals(
-          invoice,
-          periodStart,
-          periodEndExclusive
-        );
-
-        if (totals.grossPay <= 0 && totals.totalHours <= 0) {
-          skippedInvoices.push({
-            invoiceNumber: invoice.invoiceNumber || '',
-            reason: 'Invoice contains no payroll totals for the selected period.'
-          });
-          continue;
-        }
-
-        const key = resolvedUser._id.toString();
-        const existing = aggregatedByEmployee.get(key) || {
-          employee: resolvedUser,
-          employeeName: this._displayNameForUser(resolvedUser),
-          grossPay: 0,
-          totalHours: 0,
-          sourceInvoiceCount: 0
-        };
-
-        existing.grossPay += totals.grossPay;
-        existing.totalHours += totals.totalHours;
-        existing.sourceInvoiceCount += 1;
-        aggregatedByEmployee.set(key, existing);
-      }
-
-      if (aggregatedByEmployee.size === 0) {
-        return res.status(200).json({
-          success: true,
-          message: 'Employee invoices were found, but none contained payable data.',
-          data: {
-            organizationId,
-            period: periodLabel,
-            dateRange: {
-              startDate: rangeStartIso,
-              endDate: rangeEndIso
-            },
-            sourceInvoiceCount: employeeInvoices.length,
-            payslipsGenerated: 0,
-            employeesProcessed: 0,
-            skippedInvoices: skippedInvoices.length,
-            skippedDetails: skippedInvoices.slice(0, 20)
-          }
-        });
-      }
-
-      const generatedBy = req.user?.email || req.user?.userId || 'system';
-      const upsertOperations = [];
-      const employeeSummaries = [];
-
-      for (const employeeAggregate of aggregatedByEmployee.values()) {
-        const grossPay = this._round(employeeAggregate.grossPay);
-        const totalHours = this._round(employeeAggregate.totalHours);
-        const taxWithheld = this._round(grossPay * 0.19);
-        const superContribution = this._round(grossPay * 0.11);
-        const netPay = this._round(grossPay - taxWithheld);
-
-        upsertOperations.push({
-          updateOne: {
-            filter: {
-              employeeId: employeeAggregate.employee._id,
-              organizationId,
-              periodStart,
-              periodEnd: periodEndInclusive
-            },
-            update: {
-              $set: {
-                employeeId: employeeAggregate.employee._id,
-                employeeName: employeeAggregate.employeeName,
-                organizationId,
-                periodStart,
-                periodEnd: periodEndInclusive,
-                grossPay,
-                taxWithheld,
-                superContribution,
-                netPay,
-                totalHours,
-                earningsBreakdown: {
-                  basePay: grossPay,
-                  saturdayPenalty: 0,
-                  sundayPenalty: 0,
-                  publicHolidayPenalty: 0,
-                  nightShiftPenalty: 0,
-                  overtimePay: 0,
-                  allowances: 0
-                },
-                status: 'approved',
-                metadata: {
-                  generatedAt: new Date(),
-                  generatedBy
-                }
-              }
-            },
-            upsert: true
-          }
-        });
-
-        employeeSummaries.push({
-          employeeId: employeeAggregate.employee._id.toString(),
-          employeeEmail: employeeAggregate.employee.email || '',
-          employeeName: employeeAggregate.employeeName,
-          sourceInvoiceCount: employeeAggregate.sourceInvoiceCount,
-          totalHours,
-          grossPay,
-          taxWithheld,
-          superContribution,
-          netPay
-        });
-      }
-
-      await PayrollRecord.bulkWrite(upsertOperations, { ordered: false });
-
-      const totals = employeeSummaries.reduce((acc, row) => {
-        acc.totalHours += row.totalHours;
-        acc.totalGrossPay += row.grossPay;
-        acc.totalTax += row.taxWithheld;
-        acc.totalSuper += row.superContribution;
-        acc.totalNetPay += row.netPay;
-        return acc;
-      }, {
-        totalHours: 0,
-        totalGrossPay: 0,
-        totalTax: 0,
-        totalSuper: 0,
-        totalNetPay: 0
+        startDate: range.rangeStartIso,
+        endDate: range.rangeEndIso,
+        payFrequency: body.payFrequency,
+        payDate: body.payDate,
+        employeeEmails: Array.isArray(body.employeeEmails) ? body.employeeEmails : null,
+        actor: req.user?.email || req.user?.userId || 'system'
       });
 
+      if (!result.success) {
+        const clientError = ['INVALID_PERIOD', 'ORGANIZATION_REQUIRED'].includes(result.errorCode);
+        return res.status(clientError ? 400 : 500).json({
+          success: false,
+          code: result.errorCode,
+          message: result.error
+        });
+      }
+
+      const summary = result.summary || {};
       return res.status(200).json({
         success: true,
-        message: `Generated ${employeeSummaries.length} payslip record(s) from employee invoices.`,
+        message: `Generated ${summary.payslipsGenerated || 0} payslip(s).`,
         data: {
           organizationId,
-          period: periodLabel,
+          period: `${range.rangeStartIso} to ${range.rangeEndIso}`,
           dateRange: {
-            startDate: rangeStartIso,
-            endDate: rangeEndIso
+            startDate: range.rangeStartIso,
+            endDate: range.rangeEndIso
           },
-          sourceInvoiceCount: employeeInvoices.length,
-          payslipsGenerated: employeeSummaries.length,
-          employeesProcessed: employeeSummaries.length,
-          skippedInvoices: skippedInvoices.length,
+          payslipsGenerated: summary.payslipsGenerated || 0,
+          employeesProcessed: summary.employees || 0,
+          skippedInvoices: summary.skipped || 0,
           totals: {
-            totalHours: this._round(totals.totalHours),
-            totalGrossPay: this._round(totals.totalGrossPay),
-            totalTax: this._round(totals.totalTax),
-            totalSuper: this._round(totals.totalSuper),
-            totalNetPay: this._round(totals.totalNetPay)
+            totalHours: summary.totalHours || 0,
+            totalGrossPay: summary.totalGrossPay || 0,
+            totalTax: summary.totalTax || 0,
+            totalSuper: summary.totalSuper || 0,
+            totalNetPay: summary.totalNetPay || 0
           },
-          employees: employeeSummaries,
-          skippedDetails: skippedInvoices.slice(0, 20)
+          payslips: result.payslips || []
         }
       });
     } catch (error) {

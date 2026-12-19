@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const payrollController = require('../controllers/payrollController');
+const payslipController = require('../controllers/payslipController');
 const { authenticateUser } = require('../middleware/auth');
 const { requireAdmin } = require('../middleware/rbac');
 const { query, param, body, validationResult } = require('express-validator');
@@ -156,6 +157,60 @@ router.post(
   exportPayrollValidation,
   handleValidationErrors,
   payrollController.exportPayroll
+);
+
+// ---------------------------------------------------------------------------
+// Payslips
+// ---------------------------------------------------------------------------
+
+const generatePayslipsValidation = [
+  body('startDate')
+    .matches(dateRegex).withMessage('startDate must be in YYYY-MM-DD format')
+    .isISO8601().withMessage('startDate must be a valid date'),
+  body('endDate')
+    .matches(dateRegex).withMessage('endDate must be in YYYY-MM-DD format')
+    .isISO8601().withMessage('endDate must be a valid date'),
+  body('payFrequency')
+    .optional()
+    .isIn(['weekly', 'fortnightly', 'monthly'])
+    .withMessage('payFrequency must be weekly, fortnightly or monthly'),
+  body('payDate')
+    .optional()
+    .matches(dateRegex).withMessage('payDate must be in YYYY-MM-DD format')
+    .isISO8601().withMessage('payDate must be a valid date'),
+  body('employeeEmails')
+    .optional()
+    .isArray().withMessage('employeeEmails must be an array'),
+];
+
+// Generate payslips for a pay period (admin)
+// POST /api/payroll/payslips/generate
+router.post(
+  '/payslips/generate',
+  authenticateUser,
+  requireAdmin,
+  payrollExportLimiter,
+  generatePayslipsValidation,
+  handleValidationErrors,
+  payslipController.generate
+);
+
+// List payslips — admins see the organisation, employees see only their own
+// GET /api/payroll/payslips
+router.get(
+  '/payslips',
+  authenticateUser,
+  payrollReadLimiter,
+  payslipController.list
+);
+
+// Get one payslip — admin or the owning employee
+// GET /api/payroll/payslips/:id
+router.get(
+  '/payslips/:id',
+  authenticateUser,
+  payrollReadLimiter,
+  payslipController.get
 );
 
 module.exports = router;

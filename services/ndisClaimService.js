@@ -60,6 +60,13 @@ const ABN_WEIGHTS = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
  * Milestone 5.2: Normalize claim type for NDIA BPR export.
  * Maps irregular_sil to STANDARD and handles case-insensitivity.
  */
+function normalizeOrgState(raw) {
+  const value = String(raw || '').trim().toUpperCase();
+  if (!value) return null;
+  const stripped = value.startsWith('AU-') ? value.slice(3) : value;
+  return /^[A-Z]{2,3}$/.test(stripped) ? stripped : null;
+}
+
 function normalizeClaimType(raw) {
   if (!raw) return 'STANDARD';
   const s = String(raw).trim().toUpperCase();
@@ -185,8 +192,26 @@ class NDISClaimService {
     const org = await Organization.findOne({
       $or: [{ _id: this._objectIdOrNull(organizationId) }, { organizationCode: organizationId }],
     });
-    const registrationNumber = org?.ndisRegistration?.registrationNumber || '';
+    // NDIS claiming is only open to registered providers. 'applying' is not
+    // registered yet; an org with no explicit status keeps the legacy
+    // registered default used by the pricing service.
+    const regDoc = org?.ndisRegistration || {};
+    const regStatus = ['registered', 'unregistered', 'applying'].includes(regDoc.status)
+      ? regDoc.status
+      : regDoc.isRegistered === false
+        ? 'unregistered'
+        : 'registered';
+    if (org && regStatus !== 'registered') {
+      const err = new Error(
+        `NDIS claiming requires an NDIS-registered organisation (current status: ${regStatus}).`,
+      );
+      err.statusCode = 403;
+      err.code = 'CLAIM_REQUIRES_REGISTERED_ORG';
+      throw err;
+    }
+    const registrationNumber = regDoc.registrationNumber || '';
     const abn = org?.abn || '';
+    const orgState = normalizeOrgState(org?.address?.state) || 'NSW';
 
     // Milestone 5.2: Query NDIA-managed and combination participants.
     // Combination participants have Core/SIL lines routed to NDIA.
@@ -303,6 +328,8 @@ class NDISClaimService {
             hours: hourly ? quantity : 0,
             unitPrice: round2(item.price),
             gstCode: item.gstCode || 'P2',
+            providerType: item.providerType || 'standard',
+            state: normalizeOrgState(client?.clientState) || orgState,
             claimType: rawClaimType,
             cancellationReason: rawClaimType === 'CANCELLATION' ? (item.cancellationReason || '') : '',
             authorisedBy: item.authorisedBy || '',
@@ -380,7 +407,7 @@ class NDISClaimService {
       return { ...line, claimReference: ref };
     });
 
-    const validation = await this.validateLines(lines, { registrationNumber, abn, organizationId });
+    const validation = await this.validateLines(lines, { registrationNumber, abn, organizationId, orgState });
 
     if (validation.errors.length > 0 && !opts.allowInvalid) {
       const err = new Error('Claim batch failed pre-export validation.');
@@ -473,7 +500,7 @@ class NDISClaimService {
    * Pre-export validation gate (mirrors the portal's reject reasons).
    * @returns {{ errors: Array, warnings: Array }}
    */
-  async validateLines(lines, { registrationNumber, abn, organizationId } = {}) {
+  async validateLines(lines, { registrationNumber, abn, organizationId, orgState } = {}) {
     const errors = [];
     const warnings = [];
 
@@ -581,9 +608,9 @@ class NDISClaimService {
           const result = await priceValidationService.validatePrice(
             line.supportNumber,
             line.unitPrice,
-            'NSW',
-            'standard',
-            new Date(),
+            normalizeOrgState(line.state) || normalizeOrgState(orgState) || 'NSW',
+            line.providerType || 'standard',
+            line.serviceDate ? new Date(line.serviceDate) : new Date(),
             { organizationId },
           );
           if (result && result.status === 'invalid_item') {

@@ -5,6 +5,8 @@ const WorkedTime = require('../models/WorkedTime');
 const SILOccupancy = require('../models/SILOccupancy');
 const SILProperty = require('../models/SILProperty');
 const SupportItem = require('../models/SupportItem');
+const Organization = require('../models/Organization');
+const ndisRegistrationPricingService = require('./ndisRegistrationPricingService');
 const silRatioService = require('./silRatioService');
 const { mmmService } = require('./mmmService');
 const { Invoice } = require('../models/Invoice');
@@ -107,6 +109,126 @@ async function safeFind(model, filter) {
 /**
  * Safely find a single document, handling mocks and errors gracefully (Milestone 2.1).
  */
+/** Cap for a support item in a state (national cap preferred, then state map, then price). */
+function capForSupportItem(item, state) {
+  const caps = item?.priceCaps;
+  if (caps && typeof caps === 'object') {
+    const national = Number(caps.national);
+    if (Number.isFinite(national) && national > 0) return national;
+    const byType = caps.standard;
+    if (byType && typeof byType === 'object') {
+      const byState = Number(byType[state]);
+      if (Number.isFinite(byState) && byState > 0) return byState;
+    }
+  }
+  const price = Number(item?.price);
+  return Number.isFinite(price) && price > 0 ? price : null;
+}
+
+/**
+ * Validate SIL line items against NDIS caps and registration pricing rules:
+ *  - charges above the catalogue cap are clamped to the cap;
+ *  - unregistered orgs: modifier categories are clamped to cap × factor and
+ *    blocked categories (e.g. SIL) are excluded, each recorded as a warning.
+ * Returns { lineItems, warnings }.
+ */
+async function applySilPricingRules(lineItems, { registration, state, serviceDate }) {
+  const warnings = [];
+  const kept = [];
+  for (const line of lineItems) {
+    if (!line.gstCode) line.gstCode = 'P2';
+    const serviceDay = line.date ? new Date(line.date) : serviceDate;
+    let supportItem = null;
+    try {
+      supportItem = await safeFindOne(
+        SupportItem,
+        {
+          supportItemNumber: line.supportItemNumber,
+          isActive: { $ne: false },
+          startDate: { $lte: serviceDay },
+          $or: [{ endDate: null }, { endDate: { $gte: serviceDay } }],
+        },
+        { sort: { startDate: -1 } },
+      );
+      if (!supportItem) {
+        supportItem = await safeFindOne(
+          SupportItem,
+          { supportItemNumber: line.supportItemNumber },
+          { sort: { startDate: -1 } },
+        );
+      }
+    } catch (_) {
+      supportItem = null;
+    }
+
+    if (supportItem) {
+      const cap = capForSupportItem(supportItem, state);
+      const currentPrice = Number(line.price ?? line.unitPrice ?? 0);
+      if (cap != null && currentPrice > cap + 0.005) {
+        warnings.push({
+          code: 'price_capped',
+          message: `SIL price ${round2(currentPrice)} for ${line.supportItemNumber} exceeded the NDIS cap ${cap} and was clamped`,
+          supportItemNumber: line.supportItemNumber,
+          adjustedFrom: round2(currentPrice),
+          priceCap: cap,
+        });
+        line.pricingMetadata = {
+          ...(line.pricingMetadata || {}),
+          priceCapBase: cap,
+          priceCapApplied: cap,
+          appliedUnitPrice: cap,
+          registrationAdjustedFrom: round2(currentPrice),
+        };
+        line.price = cap;
+        line.unitPrice = cap;
+        line.totalPrice = round2(cap * (Number(line.quantity) || 1));
+      }
+
+      const itemForRule =
+        cap != null && ndisRegistrationPricingService.capOf(supportItem) == null
+          ? { ...supportItem, priceCaps: { ...(supportItem.priceCaps || {}), national: cap } }
+          : supportItem;
+      line.unitPrice = Number(line.price ?? line.unitPrice ?? 0);
+      const ruleResult = ndisRegistrationPricingService.applyRuleToLine(line, {
+        status: registration,
+        supportItem: itemForRule,
+        serviceDate: serviceDay,
+        allowBlockedItems: false,
+        overrideReason: '',
+      });
+      if (!ruleResult.include) {
+        warnings.push({
+          code: 'blocked_category',
+          message: `Category ${ruleResult.rule?.category} (${ruleResult.rule?.key}) cannot be invoiced by an unregistered provider — ${line.supportItemNumber} skipped`,
+          supportItemNumber: line.supportItemNumber,
+          rule: ruleResult.rule?.key,
+          category: ruleResult.rule?.category,
+        });
+        continue;
+      }
+      line.price = Number(line.unitPrice ?? line.price ?? 0);
+      line.totalPrice = round2(line.price * (Number(line.quantity) || 1));
+      const adjustment = line.pricingMetadata?.registrationAdjustment;
+      if (
+        ruleResult.rule?.kind === 'modifier' &&
+        adjustment &&
+        adjustment.adjustedFrom != null &&
+        line.price < adjustment.adjustedFrom
+      ) {
+        warnings.push({
+          code: 'registration_clamped',
+          message: `Unregistered provider SIL price for ${line.supportItemNumber} clamped to ${line.price} (cap ${adjustment.cap} × ${adjustment.factor})`,
+          supportItemNumber: line.supportItemNumber,
+          adjustedFrom: adjustment.adjustedFrom,
+          threshold: line.price,
+        });
+      }
+    }
+    kept.push(line);
+  }
+  return { lineItems: kept, warnings };
+}
+
 async function safeFindOne(model, filter, opts = {}) {
   if (!model || typeof model.findOne !== 'function') return null;
   try {
@@ -310,8 +432,24 @@ class SILBillingService {
     const client = await Client.findOne({ _id: roc.clientId, organizationId }).lean();
     if (!client) return { clientNotFound: true };
 
-    const periodFrom = startOfUtcDay(from);
-    const periodTo = startOfUtcDay(to);
+    // Clamp the billing period to the roster of care's effective dates so a
+    // period that straddles a RoC change never bills days outside the agreement.
+    let periodFrom = startOfUtcDay(from);
+    let periodTo = startOfUtcDay(to);
+    if (roc.effectiveFrom) {
+      const effFrom = startOfUtcDay(roc.effectiveFrom);
+      if (effFrom.getTime() > periodFrom.getTime()) periodFrom = effFrom;
+    }
+    if (roc.effectiveTo) {
+      const effTo = startOfUtcDay(roc.effectiveTo);
+      if (effTo.getTime() < periodTo.getTime()) periodTo = effTo;
+    }
+    if (periodTo.getTime() < periodFrom.getTime()) {
+      return {
+        invalidPeriod: true,
+        message: 'Period does not overlap the roster of care effective dates.',
+      };
+    }
     const periodEndExclusive = new Date(periodTo.getTime() + MS_PER_DAY);
 
     // Idempotency: never bill the same RoC for the same period twice.
@@ -521,6 +659,7 @@ class SILBillingService {
           lineItems.push({
             supportItemNumber: support.supportNumber || support.itemNumber,
             supportItemName: support.supportName || support.itemName || 'SIL Support',
+            gstCode: support.gstCode || 'P2',
             price: effectiveUnitPrice,
             quantity,
             unit: isSleepover ? 'E' : 'H',
@@ -567,6 +706,7 @@ class SILBillingService {
           lineItems.push({
             supportItemNumber: support.supportNumber || support.itemNumber,
             supportItemName: support.supportName || support.itemName || 'SIL Support',
+            gstCode: support.gstCode || 'P2',
             price: effectiveUnitPrice,
             quantity,
             unit: isSleepover ? 'E' : 'H',
@@ -612,6 +752,7 @@ class SILBillingService {
             lineItems.push({
               supportItemNumber: support.supportNumber || support.itemNumber,
               supportItemName: `${support.supportName || support.itemName || 'SIL Support'} (Unplanned / Variance Hours)`,
+              gstCode: support.gstCode || 'P2',
               price: effectiveUnitPrice,
               quantity: varianceHours,
               unit: 'H',
@@ -662,6 +803,7 @@ class SILBillingService {
         lineItems.push({
           supportItemNumber: support.supportNumber || support.itemNumber,
           supportItemName: support.supportName || support.itemName || 'SIL Support',
+          gstCode: support.gstCode || 'P2',
           price: effectiveUnitPrice,
           quantity,
           unit: isSleepover ? 'E' : 'H',
@@ -753,6 +895,7 @@ class SILBillingService {
             lineItems.push({
               supportItemNumber: CRISIS_SUPPORT_ITEM_NUMBER,
               supportItemName: `Irregular SIL / Crisis Staffing (${reason.toUpperCase()})`,
+              gstCode: 'P2',
               price: effectiveCrisisRate,
               quantity: shiftHours,
               unit: 'H',
@@ -792,11 +935,42 @@ class SILBillingService {
       }
     }
 
+    // Validate SIL lines against NDIS caps and registration pricing rules
+    // (registered → cap; unregistered → modifier clamped, blocked excluded).
+    let registration;
+    try {
+      registration = await ndisRegistrationPricingService.getRegistrationStatus(organizationId);
+    } catch (regErr) {
+      logger.warn('SIL registration status lookup failed; assuming registered for pricing rules', {
+        error: regErr.message,
+        organizationId,
+      });
+      registration = { status: 'registered', isRegistered: true, found: false };
+    }
+    let state = String(client.clientState || '').trim().toUpperCase();
+    if (!state) {
+      const orgDoc = await safeFindOne(Organization, { _id: organizationId });
+      const rawState = String(orgDoc?.address?.state || '').trim().toUpperCase();
+      state = rawState.startsWith('AU-') ? rawState.slice(3) : rawState;
+    }
+    if (!state) state = 'NSW';
+
+    const pricingRules = await applySilPricingRules(lineItems, {
+      registration,
+      state,
+      serviceDate: periodFrom,
+    });
+    const silWarnings = pricingRules.warnings;
+    lineItems.length = 0;
+    lineItems.push(...pricingRules.lineItems);
+    subtotal = round2(lineItems.reduce((sum, item) => sum + (Number(item.totalPrice) || 0), 0));
+
     if (lineItems.length === 0) {
       return {
         invalidState: true,
         status: roc.status,
-        message: 'Roster of care has no billable supports for this period.',
+        message: 'All billable SIL supports were blocked by NDIS registration pricing rules.',
+        warnings: silWarnings,
       };
     }
 
@@ -948,6 +1122,7 @@ class SILBillingService {
     return {
       invoice: result.data,
       billing: result.data.billing || null,
+      warnings: silWarnings,
     };
   }
 
