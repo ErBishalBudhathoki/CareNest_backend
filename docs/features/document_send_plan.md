@@ -183,3 +183,21 @@ Also fix `POST /api/invoices/:invoiceId/share`: `shareMethod: 'email'` delegates
 - Service agreements keep the existing portal "send for signature" flow and share sheet; they are not wired to the generic Send sheet.
 - Timesheet email send is not exposed (employee-facing screen, backend send is admin-only); Save/Share fixed.
 - Communication Hub SMS/email and bulk `send-messages` remain text-message stubs, outside this document-delivery scope.
+
+---
+
+## Addendum — default email templates & real-mailbox test (2026-12-20)
+
+### Default templates per document type
+- Added `services/documentEmailTemplates.js` with one default template per type (`invoice`, `payslip`, `payroll_export`, `claim_batch`, `timesheet`, `generic`): default title, subject, intro and context rows per type, shared HTML/text layout, header with the **sending organisation's own name** (loaded from its own `Organization` record) and a generic footer.
+- Templates are organisation-agnostic: no hard-coded organisation names/addresses; the only tenant data rendered is the sending organisation's name plus the org-scoped document's own fields. Every value is HTML-escaped; empty rows are omitted; unknown types fall back to the generic template; subject/intro overrides are honoured.
+- `documentSendService` now renders through `renderDocumentEmail(...)`; tests in `tests/unit/documentEmailTemplates.test.js` cover every type, org-agnostic rendering (org A vs org B vs none), escaping, overrides and fallback. Backend unit suite: **1571 passed**.
+
+### Real-mailbox delivery test
+- `backend/.env` contains `ADMIN_EMAIL` (Gmail) and `APP_PASSWORD` (no `OWNER_EMAIL` key). The seed supports `SEED_REAL_MAIL=1` to store this mailbox (app password whitespace-stripped) instead of the random QA credentials; `resolveOrgMailCredentials` decrypt verified locally.
+- Seeded the registered QA org with the env mailbox and attempted a real invoice send from the app to the mailbox address. The request reached `/api/documents/send`, the backend resolved the stored PDF and attempted Gmail SMTP, and Gmail returned `535-5.7.8 Username and Password not accepted` (BadCredentials) — the stored app password is no longer valid. The failure was surfaced honestly in the Send sheet with Retry (nothing marked sent).
+- To confirm real delivery: generate a fresh Gmail app password for `ADMIN_EMAIL`, update `APP_PASSWORD` in `backend/.env`, re-run `SEED_REAL_MAIL=1 node scripts/seed_billing_payroll_qa.js`, then send from the app (or update the app password in Email Settings).
+- Mailinator: no API token/credentials were available for reading public inboxes; the env mailbox is Gmail, so inbox verification would need IMAP/mailbox access.
+
+### Design-hook suppression
+- `overused-font` finding for `Arial` in the transactional email HTML template was suppressed (user approved) via `impeccable hooks ignore-value overused-font "Arial"` (system-safe stack for email clients, not an app UI surface).
