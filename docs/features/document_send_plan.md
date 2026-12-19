@@ -225,3 +225,34 @@ Also fix `POST /api/invoices/:invoiceId/share`: `shareMethod: 'email'` delegates
 - Re-sending the same invoice to the same recipient: **ALREADY SENT** (delivery-ledger dedupe; not sent twice).
 - Real payslip send (device-rendered PDF, 5.3 KB): **SENT** to the same mailbox.
 - Backend unit suite: 1575 passed; new `tests/unit/orgMailService.test.js` covers whitespace stripping, normal passwords, missing key/detail and bad ciphertext.
+
+---
+
+# Session achievements — detailed record (2026-12-19 → 2026-12-20)
+
+## A. Unified document delivery (end-to-end)
+- **Backend endpoint** `POST /api/documents/send` (`services/documentSendService.js`, `controllers/documentController.js`, `routes/documentRoutes.js`): types `invoice`, `payslip`, `payroll_export`, `claim_batch`, `timesheet`, `generic`. Server-side recipient resolution (plan manager → client for invoices; employee for payslips; acting admin for exports/claims; explicit for timesheets/generic) with validated override, attachment checks (PDF/CSV only, ≤15 MB), delivery-ledger dedupe, audit stamps on invoices (`workflow.status`, `auditTrail`, `metadata.lastEmailed*`) and payslips (`delivery.lastSent*`), and honest error codes (`EMAIL_SETTINGS_MISSING` 409, `EMAIL_SEND_FAILED` 502, `RECIPIENT_REQUIRED` 400, `ATTACHMENT_REQUIRED` 422, `ATTACHMENT_TOO_LARGE` 413, `DOCUMENT_NOT_FOUND` 404).
+- **Email source of truth**: organisation-owned Email Settings only (`InvoicingEmailDetail` + `InvoicingEmailKey` via `orgMailService`). No env mailbox vars; seed preserves an existing active configuration and only bootstraps random placeholders when none exists (`SEED_RESET_EMAIL=1` resets). App-email (listmonk) flows untouched.
+- **Default templates** (`services/documentEmailTemplates.js`): one organisation-agnostic template per type; only the sending organisation's own name is rendered; all values HTML-escaped; overrides honoured; generic fallback.
+- **Gmail app-password whitespace**: server strips whitespace after decrypting (`orgMailService`), client strips before encrypting new saves (`ApiMethod.addUpdateInvoicingEmailDetail`), so `abcd efgh ijkl mnop` authenticates as 16 characters.
+- **Email Settings state refresh**: `InvoicingEmailView` refetches details and refreshes the setup gate after returning from the update form; `openEmailSettingsFlow` refreshes the gate on return (widget test `invoice_email_view_refresh_test.dart`).
+- **App surfaces wired**: Invoice list Send + working Share; Invoice detail SEND INVOICE + Email share option; Enhanced/Auto invoice emails use unified send with billed-party recipient; Payslips SEND TO EMPLOYEE; Payroll Export SEND; Claim CSV SEND; Timesheet Save/Share; PDF viewer + client portal real save pickers.
+- **Real delivery verified** with the admin-configured mailbox (`pratikshatiwaricareservice@gmail.com`): invoice PDF SENT; repeat send → ALREADY SENT (dedupe); payslip PDF SENT.
+
+## B. Superannuation on payslips — questions answered & fixes
+- **"Rest Super - PERM9988"**: the superannuation row's detail text is `<fundName> - <memberNumber>` from the employee's onboarding record (`steps.superannuation`). Rest Super is the fund name; PERM9988 is the member number (seeded for the QA employee). The amount is Superannuation Guarantee (SG) computed on OTE by `taxService.calculateSuper`.
+- **Capture UI**: onboarding step 4 (`SuperannuationForm`, APRA/SMSF toggle, fund name/ABN/USI/member number/name, or SMSF name/ABN/ESA/BSB/account) → `PUT /api/onboarding/step/superannuation`. There was **no post-onboarding view/update UI**, and the backend `OnboardingRecord.steps.superannuation` schema silently dropped fundType/fundAbn/employeeName/SMSF fields.
+- **Fixes**: extended `OnboardingRecord` schema to persist all super fields; added validation on the onboarding step route; added an employee **Superannuation** screen (`SuperannuationSettingsView`, entry in Employee Home → Personal Settings) that loads saved details and updates them after onboarding (no `currentStep` sent, so onboarding progress is untouched). Payslip PDF/detail now label the fund and member number clearly (`Rest Super · Member PERM9988`).
+
+## C. Leave data — questions answered & fixes
+- **Where leave is captured**: employee `LeaveRequestForm` → `POST /api/requests/create` with `type: 'TimeOff'` and `details: {leaveType, startDate, endDate, totalHours, reason}` (stored in `Request`). Admin approves/declines via `PUT /api/requests/:id/status`; approval deducts the leave balance via `LeaveBalanceService.updateBalance`. A separate legacy `LeaveRequest` collection/`leaveService.submitLeaveRequest` exists but the app does not use it.
+- **What "Balance" means**: stored `LeaveBalance.currentBalance` in hours (available leave balance), shown in the Leave tracker (with `hours / 7.6` days estimate) and snapshotted onto payslips. It is credited by the monthly `HolidayBalanceAccrualCronWorkflow` (default 7.6 annual + 3.8 sick hours/month, idempotent per month) and by manual adjustments, and debited when leave is approved.
+- **"Taken"** on a payslip = approved leave overlapping the pay period; **"Accrued"** = this period's accrual from hours worked (`0.0769` annual / `0.0385` sick per ordinary hour).
+- **Bugs found & fixed**:
+  1. `updateBalance` used `leaveType.replace('Leave','')` so app labels (`"Annual Leave"`, `"Personal / Carer's Leave"`) produced invalid enum values and approval failed; now normalised (`normalizeLeaveType`) everywhere.
+  2. Payslip leave-taken only read the legacy `LeaveRequest` collection, so app-submitted approved `TimeOff` requests never appeared; now both collections are counted and requests crossing the period boundary are prorated by days.
+  3. Casual employees accrued annual/sick leave; now accrual is zero for casuals.
+  4. Personal/carer's leave now draws from the combined personal + sick pool for balance checks and deductions; the Leave tracker "Personal / Sick Leave" card sums both.
+  5. Leave forecast reported accrued/taken as 0 (read fields not returned by `getBalances`); now reads the annual balance row's counters.
+  6. Payslip PDF/detail labels clarified: `Taken`, `Accrued (period)`, `Balance (available)` with an explanatory note; detail sheet shows taken + accrued + balance in hours.
+- **Tests**: `tests/unit/leaveBalanceService.test.js`, updated `tests/payroll/payrollExportService.test.js` (casual accrual 0, app-label leave, proration); backend suite 1584 passed; Flutter superannuation widget tests + related suites passed.
