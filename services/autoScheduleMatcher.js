@@ -73,10 +73,24 @@ async function buildContext({ organizationId, options = {}, excludeDraftId = nul
       ...(memberIds.length ? [{ _id: { $in: memberIds } }] : []),
     ],
   })
-    .select('_id email firstName lastName employmentType award homePostcode organizationId')
+    .select('_id email firstName lastName employmentType award homePostcode organizationId role roles')
     .lean();
 
-  const employees = users.map((u) => ({
+  const rosterableUsers = users.filter((u) => {
+    const tags = new Set(
+      [...(Array.isArray(u.roles) ? u.roles : []), u.role]
+        .map((r) => String(r || '').toLowerCase().trim())
+        .filter(Boolean)
+    );
+    const isEmployee = ['employee', 'worker', 'support_worker', 'normal'].some((t) => tags.has(t));
+    const isAdmin = ['admin', 'superadmin', 'owner'].some((t) => tags.has(t));
+    const isClientOrFamily = ['client', 'family'].some((t) => tags.has(t));
+    if (isEmployee) return true;
+    if (isAdmin || isClientOrFamily) return false;
+    return true;
+  });
+
+  const employees = rosterableUsers.map((u) => ({
     id: String(u._id),
     email: String(u.email || '').toLowerCase(),
     name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email || 'Employee',

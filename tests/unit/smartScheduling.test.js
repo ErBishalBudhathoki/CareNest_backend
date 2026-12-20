@@ -284,6 +284,10 @@ describe('autoScheduleDemandService', () => {
     mockAssignmentFind.mockReturnValue(
       chain([{ clientId: CLIENT_ID, schedule: [{ date: '2026-12-21', startTime: '09:00', endTime: '12:00' }] }])
     );
+    // Tuesday 2026-12-22 09:00 SIL shift already exists -> that day's SIL gap is covered.
+    mockShiftFind.mockReturnValue(
+      chain([{ clientId: CLIENT_ID, startTime: new Date('2026-12-21T22:00:00.000Z') }])
+    );
 
     const demand = await demandService.buildDemand({
       organizationId: ORG,
@@ -292,11 +296,11 @@ describe('autoScheduleDemandService', () => {
       now: new Date('2026-12-20T00:00:00Z'),
     });
 
-    expect(demand.covered).toHaveLength(1);
-    // 2 Mondays (21st covered, 28th gap) + 2 Tuesdays x 2 staff = 5 slots
+    // Monday assignment covered + Tuesday SIL shift covered; Tuesday 29th remains (2 staff).
+    expect(demand.covered).toHaveLength(2);
     expect(demand.slots.filter((s) => s.kind === 'assignment')).toHaveLength(1);
-    expect(demand.slots.filter((s) => s.kind === 'sil_shift')).toHaveLength(4);
-    expect(demand.slots.filter((s) => s.kind === 'sil_shift').map((s) => s.requiredStaffIndex).sort()).toEqual([0, 0, 1, 1]);
+    expect(demand.slots.filter((s) => s.kind === 'sil_shift')).toHaveLength(2);
+    expect(demand.slots.filter((s) => s.kind === 'sil_shift').map((s) => s.requiredStaffIndex).sort()).toEqual([0, 1]);
     expect(mockRequiredStaff).toHaveBeenCalledWith(ORG, expect.objectContaining({ propertyId: PROPERTY_ID, participants: 2, shiftType: 'day' }));
   });
 
@@ -426,6 +430,23 @@ describe('autoScheduleMatcher', () => {
     // Third identical slot has nobody left — unfilled with a reason.
     expect(assigned[2].status).toBe('unfilled');
     expect(assigned[2].skipReason).toMatch(/No eligible employee/);
+  });
+});
+
+describe('autoScheduleMatcher roster filtering', () => {
+  beforeEach(resetDefaultMocks);
+
+  test('excludes admin-only and client accounts from candidates', async () => {
+    mockUserOrgFind.mockReturnValue(chain([]));
+    mockUserFind.mockReturnValue(
+      chain([
+        { _id: EMP1, email: 'alice@x.com', firstName: 'Alice', lastName: 'A', role: 'employee', roles: ['employee'] },
+        { _id: EMP2, email: 'admin@x.com', firstName: 'Ada', lastName: 'Admin', role: 'admin', roles: ['admin'] },
+        { _id: '64b0000000000000000000c9', email: 'client@x.com', role: 'client', roles: ['client'] },
+      ])
+    );
+    const ctx = await matcher.buildContext({ organizationId: ORG });
+    expect(ctx.employees.map((e) => e.email)).toEqual(['alice@x.com']);
   });
 });
 

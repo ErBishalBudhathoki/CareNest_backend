@@ -33,6 +33,19 @@ const dayDiff = (aKey, bKey) => {
   );
 };
 
+const sydneyHHMM = (date) => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: TZ,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date(date));
+  const hour = parts.find((p) => p.type === 'hour')?.value ?? '00';
+  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
+  const hh = hour === '24' ? '00' : hour;
+  return `${String(hh).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+};
+
 const weekdayOfKey = (dateKey) => {
   const { y, m, d } = parseDateKey(dateKey);
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
@@ -141,7 +154,7 @@ class AutoScheduleDemandService {
       if (!shift.clientId || !shift.startTime) continue;
       const parts = dateHelpers.getZonedDateParts(new Date(shift.startTime), TZ);
       const dateKey = toDateKey(parts);
-      const hhmm = `${pad2(parts.hour)}:${pad2(parts.minute)}`;
+      const hhmm = sydneyHHMM(shift.startTime);
       coverage.add(`${String(shift.clientId)}|${dateKey}|${hhmm}`);
     }
 
