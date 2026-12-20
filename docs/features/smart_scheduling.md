@@ -137,10 +137,44 @@ order; unfilled slots carry a reason such as
 - Flutter tests: `test/app/features/scheduling/auto_schedule_viewmodel_test.dart`
   (3 tests).
 
+## Device verification (emulator, admin)
+
+1. Command Desk → Smart Scheduling → planning window 2026-12-21 → 2027-01-03
+   (2 weeks, core + SIL) → **Check demand**: 32 required, 23 gaps, 9 already
+   covered (the 8 shifts approved earlier by the engine run + 1 existing).
+2. **Generate draft**: 23 slots, 23 assigned, 0 unfilled. Slots grouped by
+   date show SIL/CORE badge, client, NDIS item, proposed employee, match % and
+   top factors (e.g. Roi Raker on Nia Ndia: 90% — preferred worker, client
+   continuity, weekly load balance).
+3. Slot sheet: ranked candidates with full factor detail; swapped the first
+   SIL slot from Casey Casual to Roi Raker.
+4. **Approve selected** (1 Nia Ndia slot) → draft `partially_approved`,
+   banner "Approved 1 shift(s)".
+5. **Approve all** exposed a bug: SIL shifts needing 2 staff (active night,
+   ratio 2:1) failed on the second slot with "Shift is already assigned to
+   another employee". Fixed in `autoScheduleService.approveDraft` — match on
+   employee first, then reuse an unassigned materialised shift, else create a
+   shift for that employee. Retried **Approve all** → "Approved 4 shift(s)",
+   draft `approved` (23/23).
+6. **Open Schedule** (Dec 21–27) shows the approved assignment-backed shifts
+   (Nia Ndia / Roi Raker, 9:00 AM–12:00 PM) and the approved SIL Shift docs
+   (Sia Sil, evening / active night staff).
+7. **Service Expectations** (Command Desk → Care & Clients): Nia Ndia shows
+   the manual pattern with item, times, days, weekly frequency, preferred
+   employee, edit/remove and add.
+8. **Employee Availability** (Command Desk → People & Payroll): Roi Raker
+   shows max weekly hours 38 and Mon–Fri 09:00–17:00 windows.
+
 ## Known follow-ups
 
 - Legacy `/api/scheduling/*` (`shiftMatchingService`, `schedulingController`,
   `schedulingRoutes`) and the Flutter `shift_matching_*` files are no longer
   used; delete after confirmation.
+- The Schedule dashboard renders SIL `Shift` start/end times in UTC (e.g. an
+  18:00 AEDT shift shows as 7:00 AM) — pre-existing rendering issue for
+  Shift docs, unrelated to Smart Scheduling; candidate for a follow-up fix.
+- Employee self-service "My Availability" (Employee Home → Personal Settings)
+  uses the same screen against `/api/availability/me`; the admin override
+  path and the service are verified.
 - Smart Assign dialog's old score fields (`skillScore`) map to preferred/continuity
   factors; the dialog UI could be upgraded to show the new factor list.
