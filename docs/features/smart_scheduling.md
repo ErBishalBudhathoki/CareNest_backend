@@ -165,16 +165,46 @@ order; unfilled slots carry a reason such as
 8. **Employee Availability** (Command Desk → People & Payroll): Roi Raker
    shows max weekly hours 38 and Mon–Fri 09:00–17:00 windows.
 
+## Organisation state time zone
+
+All scheduling times are interpreted and displayed in the organisation's
+**registered state time zone** (`utils/orgTimeZone.js` + Flutter
+`lib/app/shared/utils/org_time_zone.dart`):
+
+| State / territory | IANA zone |
+|---|---|
+| NSW | Australia/Sydney |
+| ACT | Australia/Canberra |
+| VIC | Australia/Melbourne |
+| QLD | Australia/Brisbane |
+| SA | Australia/Adelaide |
+| WA | Australia/Perth |
+| TAS | Australia/Hobart |
+| NT | Australia/Darwin |
+
+- Resolved from `Organization.address.state` (unknown/empty → Australia/Sydney).
+- Backend: `SchedulerService` builds assignment-backed shift instants and runs
+  conflict checks in the org zone; Smart Scheduling demand/matcher,
+  `silRosterService` materialisation, the realtime tracking shift window, SIL
+  appointment cards (`appointmentService`), shift chat windows
+  (`chatWindowPolicy`/`clientPortalService`/`messagingService`) all use it.
+- App: the Schedule dashboard converts every shift instant to the org zone for
+  day grouping, labels, cancel/provider-travel dialogs and week bounds (week
+  bounds are sent as UTC instants); the create-shift dialog interprets the
+  picked date/time as org wall clock and sends the UTC instant; the SIL roster
+  builder shows entry times in the org zone.
+- Example: a 09:00–11:00 SIL shift in a NSW org is stored as 22:00Z (previous
+  day) and now reads **9:00 AM – 11:00 AM** on the Schedule screen (previously
+  it showed as 10:00 PM UTC).
+
 ## Known follow-ups
 
-- Legacy `/api/scheduling/*` (`shiftMatchingService`, `schedulingController`,
-  `schedulingRoutes`) and the Flutter `shift_matching_*` files are no longer
-  used; delete after confirmation.
-- The Schedule dashboard renders SIL `Shift` start/end times in UTC (e.g. an
-  18:00 AEDT shift shows as 7:00 AM) — pre-existing rendering issue for
-  Shift docs, unrelated to Smart Scheduling; candidate for a follow-up fix.
 - Employee self-service "My Availability" (Employee Home → Personal Settings)
   uses the same screen against `/api/availability/me`; the admin override
   path and the service are verified.
+- The legacy `/api/scheduling/*` stub (`shiftMatchingService`,
+  `schedulingController`, `schedulingRoutes`) and the Flutter
+  `shift_matching_*` files + `Routes.shiftMatching` were deleted (superseded
+  by Smart Scheduling and `SchedulerService.findBestMatch`).
 - Smart Assign dialog's old score fields (`skillScore`) map to preferred/continuity
   factors; the dialog UI could be upgraded to show the new factor list.
