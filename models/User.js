@@ -152,6 +152,8 @@ const userSchema = new mongoose.Schema({
     }]
   },
 
+  // Optional home postcode used by Smart Scheduling's proximity score.
+  homePostcode: { type: String, trim: true, default: '' },
   dob: Date,
   fcmToken: String,
   lastLogin: Date,

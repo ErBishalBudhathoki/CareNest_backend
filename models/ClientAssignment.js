@@ -24,6 +24,12 @@ const scheduleItemSchema = new mongoose.Schema({
   ndisItem: {
     type: mongoose.Schema.Types.Mixed, // Flexible NDIS item data
     default: null
+  },
+  // Set when the slot was appended by approving a Smart Scheduling draft.
+  sourceDraftId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'AutoScheduleDraft',
+    default: null
   }
 });
 

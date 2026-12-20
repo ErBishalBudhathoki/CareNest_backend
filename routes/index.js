@@ -62,6 +62,10 @@ const supportItemsRoutes = require('./supportItems');
 const notesRoutes = require('./notesRoutes');
 const noteTemplateRoutes = require('./noteTemplateRoutes');
 const silRoutes = require('./silRoutes'); // SIL management (Phase 4)
+const autoScheduleRoutes = require('./autoScheduleRoutes'); // Smart Scheduling (draft auto-schedule)
+const servicePatternRoutes = require('./servicePatternRoutes'); // Client service expectations
+const availabilityRoutes = require('./availabilityRoutes'); // Employee availability
+const serviceAgreementRoutes = require('./serviceAgreementRoutes'); // Service agreements (general)
 const stakeholderRoutes = require('./stakeholderRoutes'); // Multi-stakeholder CRM (Phase 5)
 const ndisClaimRoutes = require('./ndisClaimRoutes'); // NDIS claiming/export (Phase 6)
 const notificationRoutes = require('./notificationRoutes');
@@ -157,6 +161,10 @@ router.use('/support-items', supportItemsRoutes);
 router.use('/notes/templates', noteTemplateRoutes); // Progress-note templates (Phase 2) — before /notes
 router.use('/notes', notesRoutes);
 router.use('/sil', silRoutes); // SIL management (Phase 4)
+router.use('/auto-schedule', autoScheduleRoutes); // Smart Scheduling
+router.use('/service-patterns', servicePatternRoutes); // Client service expectations
+router.use('/availability', availabilityRoutes); // Employee availability
+router.use('/service-agreements', serviceAgreementRoutes); // Service agreements (general)
 router.use('/stakeholders', stakeholderRoutes); // Multi-stakeholder CRM (Phase 5)
 router.use('/ndis-claims', ndisClaimRoutes); // NDIS claiming/export (Phase 6)
 router.use('/notifications', notificationRoutes);

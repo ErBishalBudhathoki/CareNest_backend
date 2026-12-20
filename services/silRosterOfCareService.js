@@ -79,6 +79,18 @@ class SILRosterOfCareService {
     });
     roc.updatedBy = actor;
     await roc.save();
+    if (roc.status === 'active') {
+      try {
+        const patternService = require('./clientServicePatternService');
+        await patternService.syncFromRosterOfCareById(organizationId, roc._id, actor);
+      } catch (error) {
+        logger.error('Failed to mirror SIL roster of care into service patterns', {
+          organizationId,
+          rosterOfCareId: String(roc._id),
+          error: error.message,
+        });
+      }
+    }
     return roc;
   }
 
@@ -103,6 +115,16 @@ class SILRosterOfCareService {
     });
     roc.updatedBy = actor;
     await roc.save();
+    try {
+      const patternService = require('./clientServicePatternService');
+      await patternService.syncFromRosterOfCareById(organizationId, roc._id, actor);
+    } catch (error) {
+      logger.error('Failed to mirror SIL roster of care into service patterns', {
+        organizationId,
+        rosterOfCareId: String(roc._id),
+        error: error.message,
+      });
+    }
 
     logger.business('SIL RoC Reviewed', {
       event: 'sil_roc_reviewed',
@@ -126,6 +148,16 @@ class SILRosterOfCareService {
       },
       { new: true },
     );
+    try {
+      const patternService = require('./clientServicePatternService');
+      await patternService.deactivateRosterOfCarePatterns(organizationId, id, actor);
+    } catch (error) {
+      logger.error('Failed to deactivate ended SIL roster of care patterns', {
+        organizationId,
+        rosterOfCareId: String(id),
+        error: error.message,
+      });
+    }
     return roc;
   }
 }

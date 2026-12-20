@@ -75,7 +75,9 @@ const shiftSchema = new mongoose.Schema({
   },
   crisisJustificationNotes: { type: String, default: '' },
   incidentReportReference: { type: String, default: '' },
-  createdBy: String
+  createdBy: String,
+  // Set when the shift was materialised by approving a Smart Scheduling draft.
+  sourceDraftId: { type: mongoose.Schema.Types.ObjectId, ref: 'AutoScheduleDraft', default: null, index: true }
 }, {
   timestamps: true,
   collection: 'shifts',
@@ -90,6 +92,7 @@ const shiftSchema = new mongoose.Schema({
       if (ret.employeeId) ret.employeeId = ret.employeeId.toString();
       if (ret.clientId) ret.clientId = ret.clientId.toString();
       if (ret.recurringTemplateId) ret.recurringTemplateId = ret.recurringTemplateId.toString();
+      if (ret.sourceDraftId) ret.sourceDraftId = ret.sourceDraftId.toString();
       if (ret.cancellation?.invoiceId) {
         ret.cancellation.invoiceId = ret.cancellation.invoiceId.toString();
       }

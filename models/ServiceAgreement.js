@@ -37,6 +37,37 @@ const customAgreementSchema = new mongoose.Schema(
   { _id: false },
 );
 
+// Expected-service rows agreed with the participant. On signature they are
+// synced into ClientServicePattern rows so Smart Scheduling knows what the
+// client expects without reading legal documents.
+const agreementPatternSchema = new mongoose.Schema(
+  {
+    label: { type: String, default: '', trim: true },
+    ndisItem: { type: mongoose.Schema.Types.Mixed, default: null },
+    supportItems: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    days: {
+      type: [String],
+      enum: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      default: [],
+    },
+    startTime: { type: String, default: '', trim: true },
+    endTime: { type: String, default: '', trim: true },
+    breakMinutes: { type: Number, default: 0, min: 0 },
+    highIntensity: { type: Boolean, default: false },
+    frequency: { type: String, enum: ['weekly', 'fortnightly'], default: 'weekly' },
+    shiftType: {
+      type: String,
+      enum: ['day', 'evening', 'active_night', 'sleepover', 'split', null],
+      default: null,
+    },
+    preferredEmployeeEmails: { type: [String], default: [] },
+    requiredCertificationIds: { type: [mongoose.Schema.Types.ObjectId], default: [] },
+    effectiveFrom: { type: Date, default: null },
+    effectiveTo: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
 /**
  * Service Agreement Model (Milestone 4.2)
  * Represents an NDIS Service Agreement between the provider and participant/nominee.
@@ -113,6 +144,7 @@ const serviceAgreementSchema = new mongoose.Schema(
     },
     notes: { type: String, default: '' },
     signedPdfUrl: { type: String, default: '' },
+    patterns: { type: [agreementPatternSchema], default: [] },
     custom: { type: customAgreementSchema, default: null },
     createdBy: { type: String, default: '' },
     updatedBy: { type: String, default: '' },
@@ -135,6 +167,14 @@ const serviceAgreementSchema = new mongoose.Schema(
         if (ret.propertyId) ret.propertyId = ret.propertyId.toString();
         if (ret.quoteId) ret.quoteId = ret.quoteId.toString();
         if (ret.rosterOfCareId) ret.rosterOfCareId = ret.rosterOfCareId.toString();
+        if (Array.isArray(ret.patterns)) {
+          ret.patterns = ret.patterns.map((p) => ({
+            ...p,
+            requiredCertificationIds: (p.requiredCertificationIds || []).map((id) => id.toString()),
+            effectiveFrom: p.effectiveFrom ? new Date(p.effectiveFrom).toISOString() : null,
+            effectiveTo: p.effectiveTo ? new Date(p.effectiveTo).toISOString() : null,
+          }));
+        }
         if (ret.effectiveFrom) ret.effectiveFrom = ret.effectiveFrom.toISOString();
         if (ret.effectiveTo) ret.effectiveTo = ret.effectiveTo.toISOString();
         if (ret.signedAt) ret.signedAt = ret.signedAt.toISOString();

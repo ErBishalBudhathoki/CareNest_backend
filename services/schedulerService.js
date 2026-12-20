@@ -46,116 +46,77 @@ class SchedulerService {
      */
     static async findBestMatch(shiftDetails) {
         try {
-            const {
-                organizationId,
-                startTime,
-                endTime,
-                clientEmail,
-                requiredSkills = [],
-                location
-            } = shiftDetails;
+            const { organizationId, startTime, endTime, clientEmail } = shiftDetails;
+            const matcher = require('./autoScheduleMatcher');
+            const TZ = 'Australia/Sydney';
+            const pad = (n) => String(n).padStart(2, '0');
 
-            // 1. Get all active employees in the organization
-            const { toSafeString } = require('../utils/security');
-            const safeOrgId = toSafeString(organizationId);
-            const employees = await User.find({
-                organizationId: safeOrgId,
-                isActive: true,
-                role: { $in: ['employee', 'user', 'Employee', 'User'] }
+            const startDate = new Date(startTime);
+            const endDate = new Date(endTime);
+            const startParts = dateHelpers.getZonedDateParts(startDate, TZ);
+            const endParts = dateHelpers.getZonedDateParts(endDate, TZ);
+            const dateKey = `${startParts.year}-${pad(startParts.month)}-${pad(startParts.day)}`;
+            const startHHMM = `${pad(startParts.hour)}:${pad(startParts.minute)}`;
+            const endHHMM = `${pad(endParts.hour)}:${pad(endParts.minute)}`;
+
+            const client = clientEmail
+                ? await Client.findOne({
+                    clientEmail: String(clientEmail).trim().toLowerCase(),
+                    organizationId: String(organizationId),
+                }).select('_id clientEmail').lean()
+                : null;
+
+            const slot = {
+                kind: 'assignment',
+                clientId: client?._id ? String(client._id) : '',
+                clientEmail: client?.clientEmail || clientEmail || '',
+                date: dateKey,
+                startTime: startHHMM,
+                endTime: endHHMM,
+                startAt: startDate,
+                endAt: endDate,
+                breakMinutes: 0,
+                preferredEmployeeEmails: [],
+                requiredCertificationIds: [],
+            };
+
+            const ctx = await matcher.buildContext({ organizationId, options: {} });
+            const { candidates, totalEligible, rejectionSummary } = matcher.rankCandidates(slot, ctx, { limit: 10 });
+
+            const recommendations = candidates.map((candidate) => {
+                const [firstName = '', ...rest] = candidate.employeeName.split(' ');
+                const proximity = candidate.factors.find((f) => f.name === 'Proximity');
+                const positiveFactors = candidate.factors.filter((f) => f.score >= 60).map((f) => f.name);
+                const reasoning = candidate.factors
+                    .map((f) => `${f.name}: ${f.detail}`)
+                    .join(' · ');
+                return {
+                    employeeId: candidate.employeeId,
+                    employeeEmail: candidate.employeeEmail,
+                    employeeName: candidate.employeeName,
+                    firstName,
+                    lastName: rest.join(' '),
+                    matchScore: Math.round(candidate.score),
+                    skillScore: candidate.factors
+                        .filter((f) => ['Preferred worker', 'Client continuity'].includes(f.name))
+                        .reduce((max, f) => Math.max(max, f.score), 0),
+                    availabilityScore: 100,
+                    distanceScore: proximity ? Math.round(proximity.score) : 50,
+                    distanceKm: null,
+                    reasoning,
+                    skills: positiveFactors,
+                    factors: candidate.factors,
+                    warnings: candidate.warnings,
+                };
             });
-
-            if (employees.length === 0) {
-                return { success: true, recommendations: [], message: 'No employees found in organization' };
-            }
-
-            // 2. Get client location if not provided
-            let clientLocation = location;
-            if (!clientLocation && clientEmail) {
-                const client = await Client.findOne({ clientEmail: toSafeString(clientEmail) });
-                if (client && client.location) {
-                    clientLocation = client.location;
-                }
-            }
-
-            // 3. Calculate scores for each employee
-            const recommendations = [];
-
-            for (const employee of employees) {
-                const employeeId = employee._id.toString();
-                const employeeEmail = employee.email;
-
-                // 3a. Check availability (no conflicts)
-                const availabilityResult = await this.checkEmployeeAvailability(
-                    employeeId,
-                    employeeEmail,
-                    new Date(startTime),
-                    new Date(endTime)
-                );
-
-                // Skip if employee has conflicts
-                if (!availabilityResult.isAvailable) {
-                    continue;
-                }
-
-                // 3b. Calculate skill match score
-                const skillScore = this.calculateSkillScore(employee.skills || [], requiredSkills);
-
-                // 3c. Calculate distance score
-                let distanceScore = 100; // Default: full score if no location data
-                let distanceKm = null;
-
-                if (clientLocation && employee.location) {
-                    const distanceResult = this.calculateDistance(employee.location, clientLocation);
-                    distanceKm = distanceResult.distanceKm;
-                    distanceScore = distanceResult.score;
-                }
-
-                // 3d. Calculate composite score
-                const availabilityScore = 100; // Full score since they're available
-                const totalScore = Math.round(
-                    (skillScore * SCORING_WEIGHTS.skills) +
-                    (availabilityScore * SCORING_WEIGHTS.availability) +
-                    (distanceScore * SCORING_WEIGHTS.distance)
-                );
-
-                recommendations.push({
-                    employeeId: employeeId,
-                    employeeEmail: employeeEmail,
-                    employeeName: `${employee.firstName || ''} ${employee.lastName || ''}`.trim() || employeeEmail,
-                    firstName: employee.firstName || '',
-                    lastName: employee.lastName || '',
-                    matchScore: totalScore,
-                    skillScore: Math.round(skillScore),
-                    availabilityScore: Math.round(availabilityScore),
-                    distanceScore: Math.round(distanceScore),
-                    distanceKm: distanceKm,
-                    skills: employee.skills || []
-                });
-            }
-
-            // 4. Enhance recommendations with AI
-            // We only send top 10 candidates to AI to save tokens and latency
-            const topCandidates = recommendations
-                .sort((a, b) => b.matchScore - a.matchScore)
-                .slice(0, 10);
-            
-            const remainingCandidates = recommendations
-                .sort((a, b) => b.matchScore - a.matchScore)
-                .slice(10);
-
-            // Get AI reasoning and re-ranking
-            const aiEnhancedTop = await aiSchedulerService.getAIRecommendations(shiftDetails, topCandidates);
-
-            // Combine back
-            const finalRecommendations = [...aiEnhancedTop, ...remainingCandidates];
 
             return {
                 success: true,
-                recommendations: finalRecommendations,
-                totalCandidates: employees.length,
-                availableCandidates: recommendations.length
+                recommendations,
+                totalCandidates: ctx.employees.length,
+                availableCandidates: totalEligible,
+                rejectionSummary: rejectionSummary || '',
             };
-
         } catch (error) {
             logger.error('Error in findBestMatch', {
                 error: error.message,

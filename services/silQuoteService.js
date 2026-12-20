@@ -466,6 +466,17 @@ class SILQuoteService {
     quote.updatedBy = actor;
     await quote.save();
 
+    try {
+      const patternService = require('./clientServicePatternService');
+      await patternService.syncFromRosterOfCareById(organizationId, roc._id, actor);
+    } catch (error) {
+      logger.error('Failed to mirror SIL roster of care into service patterns', {
+        organizationId,
+        rosterOfCareId: String(roc._id),
+        error: error.message,
+      });
+    }
+
     // §7: the participant's funding type follows the accepted quote, so the
     // Phase 6 route (claim CSV vs plan/self-managed PDF) is correct for every
     // invoice generated from this roster of care. Past invoices keep their own

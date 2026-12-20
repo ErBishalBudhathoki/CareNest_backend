@@ -41,6 +41,39 @@ function isoDate(value) {
   return date.toISOString().slice(0, 10);
 }
 
+function normalizeAgreementPatterns(patterns) {
+  if (!Array.isArray(patterns)) return [];
+  const { sanitizePatternInput } = require('./clientServicePatternService');
+  return patterns.map((row, index) => {
+    try {
+      const sanitized = sanitizePatternInput({
+        ...row,
+        effectiveFrom: row.effectiveFrom || null,
+      });
+      return {
+        ...sanitized,
+        effectiveFrom: row.effectiveFrom ? sanitized.effectiveFrom : null,
+        effectiveTo: row.effectiveTo ? sanitized.effectiveTo : null,
+      };
+    } catch (error) {
+      throw agreementError(`Expected service row ${index + 1}: ${error.message}`, 400, 'INVALID_PATTERN');
+    }
+  });
+}
+
+async function syncAgreementPatterns(organizationId, agreement, actor) {
+  try {
+    const patternService = require('./clientServicePatternService');
+    await patternService.syncFromAgreement(organizationId, agreement, actor);
+  } catch (error) {
+    logger.error('Failed to sync service agreement patterns', {
+      organizationId,
+      agreementId: String(agreement?._id || ''),
+      error: error.message,
+    });
+  }
+}
+
 async function leanResult(query) {
   if (!query) return null;
   if (typeof query.lean === 'function') return query.lean();
@@ -279,9 +312,13 @@ class ServiceAgreementService {
       nomineeConsent: data.nomineeConsent || {},
       notes: data.notes || '',
       custom: customBlock,
+      patterns: normalizeAgreementPatterns(data.patterns || []),
       createdBy: actor,
       updatedBy: actor,
     });
+    if (['signed', 'active'].includes(doc.status)) {
+      await syncAgreementPatterns(organizationId, doc, actor);
+    }
 
     logger.business('Service Agreement Created', {
       event: 'service_agreement_created',
@@ -440,6 +477,7 @@ class ServiceAgreementService {
     });
 
     await agreement.save();
+    await syncAgreementPatterns(organizationId, agreement, actor);
 
     logger.business('Service Agreement Marked Externally Signed', {
       event: 'service_agreement_external_signed',
@@ -490,6 +528,16 @@ class ServiceAgreementService {
       if (allowed.includes(data.agreementType)) agreement.agreementType = data.agreementType;
     }
     if (data.notes !== undefined) agreement.notes = normalizeString(data.notes);
+    if (data.patterns !== undefined) {
+      if (wasLocked) {
+        throw agreementError(
+          'This agreement is already signed/active; its expected services can no longer change.',
+          409,
+          'AGREEMENT_LOCKED',
+        );
+      }
+      agreement.patterns = normalizeAgreementPatterns(data.patterns);
+    }
     if (data.participantContribution !== undefined) {
       const current = agreement.participantContribution || {};
       agreement.participantContribution = contributionFrom(data, {
@@ -564,6 +612,9 @@ class ServiceAgreementService {
     }
     agreement.updatedBy = actor;
     await agreement.save();
+    if (['signed', 'active'].includes(agreement.status) && data.patterns !== undefined) {
+      await syncAgreementPatterns(organizationId, agreement, actor);
+    }
     return agreement;
   }
 
@@ -859,6 +910,7 @@ class ServiceAgreementService {
     agreement.updatedBy = actor;
 
     await agreement.save();
+    await syncAgreementPatterns(organizationId, agreement, actor);
 
     logger.business('Service Agreement Signed', {
       event: 'service_agreement_signed',
