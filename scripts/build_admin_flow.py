@@ -342,7 +342,10 @@ svg.wires path.dim{opacity:.12}
 .card:hover{transform:translate(-1px,-1px)}
 .card:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .card.selected{outline:3px solid var(--accent);outline-offset:2px}
-.card .thumb{display:block;width:100%;aspect-ratio:1080/2400;object-fit:cover;object-position:top;border:1px solid var(--line);background:#000}
+.card .thumbwrap{position:relative;display:block}
+.card .thumb{display:block;width:100%;height:auto;border:1px solid var(--line);background:#000}
+.card .thumb.crop{aspect-ratio:1080/2400;object-fit:cover;object-position:top}
+.card .fulltag{position:absolute;right:6px;top:6px;font:700 8.5px "Space Mono",monospace;letter-spacing:.05em;padding:3px 5px;border:1px solid var(--ink);background:var(--panel);color:var(--ink);pointer-events:none}
 .card .meta{display:flex;align-items:flex-start;gap:6px}
 .card .bar{width:8px;align-self:stretch;flex:none;border:1px solid var(--ink)}
 .card h3{font-size:13px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
@@ -502,9 +505,16 @@ function buildCanvas(){
 function card(n, isSub){
   const b = el('button', 'card' + (isSub ? ' sub' : ''));
   b.type = 'button'; b.dataset.node = n.id;
-  const img = document.createElement('img'); img.className = 'thumb'; img.alt = n.title + ' screenshot'; img.loading = 'lazy';
-  img.src = SHOTS[n.id] ? SHOTS[n.id][0] : '';
-  b.appendChild(img);
+  const full = FULLS[n.id];
+  const wrap = el('span', 'thumbwrap');
+  const img = document.createElement('img'); img.className = 'thumb' + (full ? '' : ' crop'); img.alt = n.title + ' screenshot'; img.loading = 'lazy';
+  img.src = full || (SHOTS[n.id] ? SHOTS[n.id][0] : '');
+  wrap.appendChild(img);
+  if (full && n.fullSize) {
+    const steps = (SCROLLS[n.id] || []).length;
+    wrap.appendChild(el('span', 'fulltag', 'FULL-LENGTH · 1080×' + n.fullSize[1].toLocaleString('en-US') + (steps > 1 ? ' · ' + steps + ' shots' : '')));
+  }
+  b.appendChild(wrap);
   const meta = el('div', 'meta');
   const bar = el('span', 'bar'); bar.style.background = domainColor(n.domain); meta.appendChild(bar);
   const txt = el('div');
