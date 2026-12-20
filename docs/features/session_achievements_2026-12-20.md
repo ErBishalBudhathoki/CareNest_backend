@@ -428,3 +428,37 @@ Frontend commits on `main` (local, matching the existing unpushed state):
 - The client-portal `resolveClientContext` does not yet check family-member
   permissions when a family user passes a `clientId`; the portal itself is now
   admin-only, but the client-portal endpoints remain shared.
+
+---
+
+## 6. Admin screen flow map (83 screens) + Google Stitch
+
+Captured **every admin UI screen** from the dev build on the emulator (logged in
+as the QA admin, Onboard Care Co / NSW): the Admin Dashboard, the Command Desk
+launcher and **all 61 Command Desk actions**, plus **20 drill-down screens**
+(invoice detail, SIL rosters/agreements tabs, all five Real-Time Portal
+modules, Smart Scheduling draft view, service expectation client list + editor,
+availability editor, superannuation editor, schedule next week, assignment
+details, organisation edit, email settings update, requests approved tab,
+pricing overview, advanced payroll employee view).
+
+Outputs (in `backend/docs/features/admin_flow/`):
+
+| File | What it is |
+|---|---|
+| `admin_flow.html` | Interactive flow diagram: screens grouped in domain columns (Entry → Invoicing & Claims → Care & Clients → Rostering & Shifts → People & Payroll → Expenses → Intelligence & Analytics → Organisation Setup) with connector wires (Dashboard → Command Desk → domain → tile → drill-down), search, per-screen detail drawer (big screenshot, opens-from / leads-to), list view, light + dark themes. |
+| `flow.json` / `flow.mmd` | The same graph as JSON and a Mermaid flowchart for reuse elsewhere. |
+| `raw/*.png` | The 86 raw emulator screenshots (1080×2400). |
+| `stitch_state.json` | Resumable state for the Stitch upload. |
+
+**Google Stitch**: the map was pushed to a Stitch project **"CareNest Admin Flow — Screen Map"**
+(`projects/14234995903549242237`) through Stitch's MCP endpoint
+(`STITCH_API_URL_MCP` + `STITCH_API_KEY` in `backend/.env`): 83 screen
+instances + 12 canvas text labels laid out as the flow (Entry row, then one
+column per Command Desk domain with a drill-down column), each screen's
+screenshot replaced with the real capture. Open it at stitch.withgoogle.com.
+
+Scripts (re-runnable): `scripts/capture_admin_flow.py` (base/tiles),
+`scripts/capture_admin_subs.py` (drill-downs), `scripts/build_admin_flow.py`
+(flow.json/mermaid/HTML), `scripts/stitch_push_admin_flow.js` (Stitch upload,
+resumable), `scripts/stitch_mcp.js` (generic Stitch MCP CLI).
