@@ -16,6 +16,7 @@ const {
   toShiftDateTime,
   ENFORCE_SHIFT_CHAT_WINDOW,
 } = require('./chatWindowPolicy');
+const { getOrgTimeZone } = require('../utils/orgTimeZone');
 
 const encryptionSeed =
   process.env.MESSAGING_ENCRYPTION_KEY ||
@@ -235,8 +236,9 @@ const resolveShiftWindowFromConversation = async (conversation) => {
     return { startAt: null, endAt: null };
   }
 
-  const startAt = toShiftDateTime(scheduleItem.date, scheduleItem.startTime);
-  const endAt = toShiftDateTime(scheduleItem.date, scheduleItem.endTime);
+  const shiftTimeZone = await getOrgTimeZone(conversation?.organizationId || assignment?.organizationId);
+  const startAt = toShiftDateTime(scheduleItem.date, scheduleItem.startTime, shiftTimeZone);
+  const endAt = toShiftDateTime(scheduleItem.date, scheduleItem.endTime, shiftTimeZone);
 
   if (startAt && endAt) {
     await MessageConversation.updateOne(
@@ -296,8 +298,9 @@ const provisionConversationsForAssignments = async (assignments = []) => {
       const item = schedules[index];
       const scheduleId = item?._id?.toString() || `${assignment._id.toString()}_${index}`;
       const appointmentId = scheduleId;
-      const startAt = toShiftDateTime(item?.date, item?.startTime);
-      const endAt = toShiftDateTime(item?.date, item?.endTime);
+      const assignmentTimeZone = await getOrgTimeZone(assignment.organizationId);
+      const startAt = toShiftDateTime(item?.date, item?.startTime, assignmentTimeZone);
+      const endAt = toShiftDateTime(item?.date, item?.endTime, assignmentTimeZone);
 
       const clientId = clientDoc?._id?.toString() || assignment.clientId?.toString() || clientEmail;
       const workerId = workerDoc?._id?.toString() || workerEmail;

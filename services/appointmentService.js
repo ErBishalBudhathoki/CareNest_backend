@@ -6,16 +6,17 @@ const { parseFlexibleDate, normalizeToIsoDate, getZonedDateParts, zonedWallClock
 // SIL roster shifts are stored in UTC; the mobile app renders card and detail
 // dates/times in the organisation's local zone (Australia/Sydney by default).
 const SIL_TIMEZONE = 'Australia/Sydney';
+const { getOrgTimeZone } = require('../utils/orgTimeZone');
 const pad2 = (n) => String(n).padStart(2, '0');
 
-const zonedYMD = (date) => {
-  const p = getZonedDateParts(date, SIL_TIMEZONE);
+const zonedYMD = (date, timeZone = SIL_TIMEZONE) => {
+  const p = getZonedDateParts(date, timeZone);
   return `${p.year}-${pad2(p.month)}-${pad2(p.day)}`;
 };
 
-const zonedHHMM = (date) => {
+const zonedHHMM = (date, timeZone = SIL_TIMEZONE) => {
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: SIL_TIMEZONE,
+    timeZone,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -199,9 +200,18 @@ class AppointmentService {
         : [];
       const detailsByClientId = new Map(clients.map((c) => [String(c._id), c]));
 
+      const timeZoneByOrg = new Map();
+      for (const shift of shifts) {
+        const orgKey = String(shift.organizationId || '');
+        if (orgKey && !timeZoneByOrg.has(orgKey)) {
+          timeZoneByOrg.set(orgKey, await getOrgTimeZone(orgKey));
+        }
+      }
+
       return [...byClientId.entries()].map(([clientIdKey, clientShifts]) => {
         const clientDetails = detailsByClientId.get(clientIdKey) || null;
         const first = clientShifts[0];
+        const shiftTimeZone = timeZoneByOrg.get(String(first.organizationId || '')) || SIL_TIMEZONE;
         return {
           // Synthetic id — not a real ClientAssignment row.
           _id: `sil-shift-${String(first._id)}`,
@@ -215,9 +225,9 @@ class AppointmentService {
           clientDetails,
           schedule: clientShifts.map((shift) => ({
             shiftId: String(shift._id),
-            date: zonedYMD(shift.startTime),
-            startTime: zonedHHMM(shift.startTime),
-            endTime: zonedHHMM(shift.endTime),
+            date: zonedYMD(shift.startTime, shiftTimeZone),
+            startTime: zonedHHMM(shift.startTime, shiftTimeZone),
+            endTime: zonedHHMM(shift.endTime, shiftTimeZone),
             shiftType: shift.shiftType,
             status: shift.status,
             silRosterOfCareId: shift.silRosterOfCareId
@@ -266,11 +276,12 @@ class AppointmentService {
       .lean();
     if (shifts.length === 0) return null;
 
+    const detailTimeZone = await getOrgTimeZone(shifts[0].organizationId);
     const schedule = shifts.map((shift) => ({
       shiftId: String(shift._id),
-      date: zonedYMD(shift.startTime),
-      startTime: zonedHHMM(shift.startTime),
-      endTime: zonedHHMM(shift.endTime),
+      date: zonedYMD(shift.startTime, detailTimeZone),
+      startTime: zonedHHMM(shift.startTime, detailTimeZone),
+      endTime: zonedHHMM(shift.endTime, detailTimeZone),
       break: shift.break ?? null,
       shiftType: shift.shiftType,
       status: shift.status,

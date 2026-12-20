@@ -91,7 +91,29 @@ const parseTimeParts = (timeValue) => {
   return { hour, minute, second };
 };
 
-const toShiftDateTime = (dateValue, timeValue) => {
+const DEFAULT_TIME_ZONE = 'Australia/Sydney';
+
+const parseDateParts = (dateValue) => {
+  if (!dateValue) return null;
+  if (dateValue instanceof Date && !Number.isNaN(dateValue.getTime())) {
+    return { year: dateValue.getFullYear(), month: dateValue.getMonth() + 1, day: dateValue.getDate() };
+  }
+  const raw = dateValue.toString().trim();
+  const isoMatch = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (isoMatch) {
+    return { year: Number(isoMatch[1]), month: Number(isoMatch[2]), day: Number(isoMatch[3]) };
+  }
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return { year: parsed.getFullYear(), month: parsed.getMonth() + 1, day: parsed.getDate() };
+};
+
+/**
+ * Build the UTC instant for a schedule wall-clock date + time. The wall clock
+ * is interpreted in [timeZone] (the organisation's state time zone by
+ * default), not the server's local zone.
+ */
+const toShiftDateTime = (dateValue, timeValue, timeZone = DEFAULT_TIME_ZONE) => {
   if (typeof timeValue === 'string') {
     const absoluteRaw = timeValue.trim();
     if (/^\d{4}-\d{1,2}-\d{1,2}[T\s]/.test(absoluteRaw)) {
@@ -102,19 +124,20 @@ const toShiftDateTime = (dateValue, timeValue) => {
     }
   }
 
-  const dateOnly = parseDateOnly(dateValue);
-  if (!dateOnly) return null;
+  const parts = parseDateParts(dateValue);
+  if (!parts) return null;
 
   const timeParts = parseTimeParts(timeValue);
   if (!timeParts) return null;
 
-  return new Date(
-    dateOnly.getFullYear(),
-    dateOnly.getMonth(),
-    dateOnly.getDate(),
+  const { zonedWallClockToUtc } = require('../utils/dateHelpers');
+  return zonedWallClockToUtc(
+    parts.year,
+    parts.month,
+    parts.day,
     timeParts.hour,
     timeParts.minute,
-    timeParts.second
+    timeZone
   );
 };
 

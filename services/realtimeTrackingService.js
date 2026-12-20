@@ -12,6 +12,7 @@ const GeofenceLocation = require('../models/GeofenceLocation');
 const Client = require('../models/Client');
 const NotificationPreference = require('../models/NotificationPreference');
 const { zonedWallClockToUtc } = require('../utils/dateHelpers');
+const { getOrgTimeZone } = require('../utils/orgTimeZone');
 
 const TRACKING_TIMEZONE = 'Australia/Sydney';
 const DEFAULT_SHIFT_TOLERANCE_MINUTES = 30;
@@ -391,13 +392,16 @@ const resolveShiftWindowForAppointment = async ({ appointmentId, workerId }) => 
   const endMinutes = parseTimeMinutes(item.endTime);
   if (!parts || startMinutes == null || endMinutes == null) return null;
 
+  const timeZone = assignment.organizationId
+    ? await getOrgTimeZone(assignment.organizationId)
+    : TRACKING_TIMEZONE;
   const startAt = zonedWallClockToUtc(
     parts.year,
     parts.month,
     parts.day,
     Math.floor(startMinutes / 60),
     startMinutes % 60,
-    TRACKING_TIMEZONE
+    timeZone
   );
   let endAt = zonedWallClockToUtc(
     parts.year,
@@ -405,7 +409,7 @@ const resolveShiftWindowForAppointment = async ({ appointmentId, workerId }) => 
     parts.day,
     Math.floor(endMinutes / 60),
     endMinutes % 60,
-    TRACKING_TIMEZONE
+    timeZone
   );
   if (endAt.getTime() <= startAt.getTime()) {
     endAt = new Date(endAt.getTime() + 24 * 60 * 60 * 1000);

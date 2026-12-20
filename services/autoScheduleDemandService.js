@@ -7,8 +7,9 @@ const SILRosterOfCare = require('../models/SILRosterOfCare');
 const SILOccupancy = require('../models/SILOccupancy');
 const silRatioService = require('./silRatioService');
 const dateHelpers = require('../utils/dateHelpers');
+const { getOrgTimeZone, DEFAULT_TIME_ZONE } = require('../utils/orgTimeZone');
 
-const TZ = 'Australia/Sydney';
+const TZ = DEFAULT_TIME_ZONE; // kept for _internal exports; buildDemand resolves the org's state zone
 const DAY_KEYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -33,9 +34,9 @@ const dayDiff = (aKey, bKey) => {
   );
 };
 
-const sydneyHHMM = (date) => {
+const sydneyHHMM = (date, timeZone = TZ) => {
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: TZ,
+    timeZone,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -62,12 +63,12 @@ const minutesOf = (hhmm) => {
   return (Number(h) || 0) * 60 + (Number(m) || 0);
 };
 
-const slotInstants = (dateKey, startTime, endTime) => {
+const slotInstants = (dateKey, startTime, endTime, timeZone = TZ) => {
   const { y, m, d } = parseDateKey(dateKey);
   const sh = minutesOf(startTime);
   const eh = minutesOf(endTime);
-  const startAt = dateHelpers.zonedWallClockToUtc(y, m, d, Math.floor(sh / 60), sh % 60, TZ);
-  let endAt = dateHelpers.zonedWallClockToUtc(y, m, d, Math.floor(eh / 60), eh % 60, TZ);
+  const startAt = dateHelpers.zonedWallClockToUtc(y, m, d, Math.floor(sh / 60), sh % 60, timeZone);
+  let endAt = dateHelpers.zonedWallClockToUtc(y, m, d, Math.floor(eh / 60), eh % 60, timeZone);
   if (endAt <= startAt) endAt = new Date(endAt.getTime() + 24 * 60 * 60 * 1000);
   return { startAt, endAt };
 };
@@ -99,8 +100,9 @@ class AutoScheduleDemandService {
       err.statusCode = 400;
       throw err;
     }
-    const fromKey = toDateKey(dateHelpers.getZonedDateParts(fromDate, TZ));
-    const toKey = toDateKey(dateHelpers.getZonedDateParts(toDate, TZ));
+    const timeZone = await getOrgTimeZone(orgId);
+    const fromKey = toDateKey(dateHelpers.getZonedDateParts(fromDate, timeZone));
+    const toKey = toDateKey(dateHelpers.getZonedDateParts(toDate, timeZone));
     if (fromKey > toKey) {
       const err = new Error('from must be before to');
       err.statusCode = 400;
@@ -139,8 +141,8 @@ class AutoScheduleDemandService {
         coverage.add(`${String(assignment.clientId)}|${dateKey}|${start}`);
       }
     }
-    const windowStartUtc = slotInstants(fromKey, '00:00', '00:01').startAt;
-    const windowEndUtc = new Date(slotInstants(addDaysToKey(toKey, 1), '00:00', '00:01').startAt.getTime() + 24 * 60 * 60 * 1000);
+    const windowStartUtc = slotInstants(fromKey, '00:00', '00:01', timeZone).startAt;
+    const windowEndUtc = new Date(slotInstants(addDaysToKey(toKey, 1), '00:00', '00:01', timeZone).startAt.getTime() + 24 * 60 * 60 * 1000);
     const shifts = await Shift.find({
       organizationId: orgId,
       silRosterOfCareId: { $ne: null },
@@ -152,9 +154,9 @@ class AutoScheduleDemandService {
       .lean();
     for (const shift of shifts) {
       if (!shift.clientId || !shift.startTime) continue;
-      const parts = dateHelpers.getZonedDateParts(new Date(shift.startTime), TZ);
+      const parts = dateHelpers.getZonedDateParts(new Date(shift.startTime), timeZone);
       const dateKey = toDateKey(parts);
-      const hhmm = sydneyHHMM(shift.startTime);
+      const hhmm = sydneyHHMM(shift.startTime, timeZone);
       coverage.add(`${String(shift.clientId)}|${dateKey}|${hhmm}`);
     }
 
@@ -202,10 +204,10 @@ class AutoScheduleDemandService {
       if (!startTime || !endTime || days.size === 0) continue;
 
       const effectiveFromKey = pattern.effectiveFrom
-        ? toDateKey(dateHelpers.getZonedDateParts(new Date(pattern.effectiveFrom), TZ))
+        ? toDateKey(dateHelpers.getZonedDateParts(new Date(pattern.effectiveFrom), timeZone))
         : null;
       const effectiveToKey = pattern.effectiveTo
-        ? toDateKey(dateHelpers.getZonedDateParts(new Date(pattern.effectiveTo), TZ))
+        ? toDateKey(dateHelpers.getZonedDateParts(new Date(pattern.effectiveTo), timeZone))
         : null;
 
       const roc = pattern.rosterOfCareId ? rocById.get(String(pattern.rosterOfCareId)) : null;
@@ -228,7 +230,7 @@ class AutoScheduleDemandService {
           continue;
         }
 
-        const { startAt, endAt } = slotInstants(dateKey, startTime, endTime);
+        const { startAt, endAt } = slotInstants(dateKey, startTime, endTime, timeZone);
         if (startAt.getTime() <= nowMs) {
           skipped.push({ clientId: String(pattern.clientId), date: dateKey, startTime, reason: 'In the past' });
           continue;

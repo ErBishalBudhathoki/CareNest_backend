@@ -76,7 +76,6 @@ const jwtKeyRotationRoutes = require('./jwtKeyRotation'); // JWT Key Rotation ad
 const integrationRoutes = require('./integrations'); // Integration routes
 const dashboardRoutes = require('./dashboardRoutes'); // Dashboard routes
 const bulkActionsRoutes = require('./bulkActionsRoutes'); // Bulk actions routes
-const schedulingRoutes = require('./schedulingRoutes'); // Scheduling routes (Phase 2)
 const invoiceAIRoutes = require('./invoiceAIRoutes'); // Invoice AI routes (Phase 2)
 const complianceAutomationRoutes = require('./complianceAutomationRoutes'); // Compliance automation (Phase 3)
 const smartExpenseRoutes = require('./smartExpenseRoutes'); // Smart expenses (Phase 3)
@@ -175,7 +174,6 @@ router.use('/admin/jwt-keys', jwtKeyRotationRoutes); // JWT Key Rotation admin A
 router.use('/integrations', integrationRoutes); // Integration API
 router.use('/dashboard', dashboardRoutes); // Dashboard API
 router.use('/bulk', bulkActionsRoutes); // Bulk actions API
-router.use('/scheduling', schedulingRoutes); // Scheduling API (Phase 2)
 router.use('/invoice-ai', invoiceAIRoutes); // Invoice AI API (Phase 2)
 router.use('/compliance', complianceAutomationRoutes); // Compliance automation API (Phase 3)
 router.use('/expenses', smartExpenseRoutes); // Smart expenses API (Phase 3)

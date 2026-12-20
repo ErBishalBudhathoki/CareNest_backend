@@ -15,6 +15,7 @@ const ActiveTimer = require('../models/ActiveTimer');
 const ClientAssignment = require('../models/ClientAssignment');
 const aiSchedulerService = require('./aiSchedulerService');
 const dateHelpers = require('../utils/dateHelpers');
+const { getOrgTimeZone, DEFAULT_TIME_ZONE } = require('../utils/orgTimeZone');
 
 /**
  * Scoring weights for employee matching algorithm
@@ -48,7 +49,7 @@ class SchedulerService {
         try {
             const { organizationId, startTime, endTime, clientEmail } = shiftDetails;
             const matcher = require('./autoScheduleMatcher');
-            const TZ = 'Australia/Sydney';
+            const TZ = await getOrgTimeZone(organizationId);
             const pad = (n) => String(n).padStart(2, '0');
 
             const startDate = new Date(startTime);
@@ -137,7 +138,7 @@ class SchedulerService {
      * @param {Date} endTime - Shift end
      * @returns {Promise<Object>} { isAvailable: boolean, conflicts: [] }
      */
-    static async checkEmployeeAvailability(employeeId, employeeEmail, startTime, endTime) {
+    static async checkEmployeeAvailability(employeeId, employeeEmail, startTime, endTime, organizationId = null) {
         try {
             const conflicts = [];
 
@@ -197,7 +198,8 @@ class SchedulerService {
             const assignmentConflict = await this.checkAssignmentConflicts(
                 employeeEmail,
                 startTime,
-                endTime
+                endTime,
+                organizationId
             );
 
             if (assignmentConflict.hasConflict) {
@@ -249,7 +251,9 @@ class SchedulerService {
             // and DST boundaries are handled correctly. The previous version
             // compared minute-of-day values, which made an overnight proposal
             // look like it ended before it started.
-            const TZ = 'Australia/Sydney';
+            const TZ = organizationId
+                ? await getOrgTimeZone(organizationId)
+                : DEFAULT_TIME_ZONE;
             let proposedStart = new Date(startTime);
             let proposedEnd = new Date(endTime);
             if (proposedEnd <= proposedStart) {
@@ -911,6 +915,7 @@ class SchedulerService {
 
         const startDate = this._toDateOnly(filters.startDate);
         const endDate = this._toDateOnly(filters.endDate);
+        const timeZone = await getOrgTimeZone(organizationId);
 
         return assignments.flatMap((assignment) => {
             const clientInfo = clientByEmail.get(assignment.clientEmail) || {};
@@ -931,7 +936,8 @@ class SchedulerService {
                         scheduleEntry: entry,
                         scheduleIndex: index,
                         employeeName,
-                        clientInfo
+                        clientInfo,
+                        timeZone
                     })
                 );
         });
@@ -964,15 +970,18 @@ class SchedulerService {
         scheduleEntry,
         scheduleIndex,
         employeeName,
-        clientInfo = {}
+        clientInfo = {},
+        timeZone = DEFAULT_TIME_ZONE
     }) {
         const startTime = this._combineDateAndTime(
             scheduleEntry.date,
-            scheduleEntry.startTime
+            scheduleEntry.startTime,
+            timeZone
         );
         const endTime = this._combineDateAndTime(
             scheduleEntry.date,
-            scheduleEntry.endTime
+            scheduleEntry.endTime,
+            timeZone
         );
 
         return {
@@ -1012,9 +1021,25 @@ class SchedulerService {
         return Number.isFinite(numericValue) ? numericValue : 0;
     }
 
-    static _combineDateAndTime(dateValue, timeValue) {
+    static _combineDateAndTime(dateValue, timeValue, timeZone = DEFAULT_TIME_ZONE) {
         const safeDate = String(dateValue || '').trim();
         const safeTime = String(timeValue || '').trim();
+        // Interpret the schedule wall-clock date/time in the organisation's
+        // state time zone and return the UTC instant.
+        const isoDate = dateHelpers.normalizeToIsoDate(safeDate);
+        const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate || '');
+        const timeMatch = /^(\d{1,2}):(\d{2})/.exec(safeTime);
+        if (dateMatch && timeMatch) {
+            const startAt = dateHelpers.zonedWallClockToUtc(
+                Number(dateMatch[1]),
+                Number(dateMatch[2]),
+                Number(dateMatch[3]),
+                Number(timeMatch[1]),
+                Number(timeMatch[2]),
+                timeZone
+            );
+            return startAt;
+        }
         return new Date(`${safeDate}T${safeTime}:00.000Z`);
     }
 

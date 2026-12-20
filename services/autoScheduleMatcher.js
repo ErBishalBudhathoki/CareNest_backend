@@ -10,8 +10,9 @@ const Certification = require('../models/Certification');
 const EmployeeAvailability = require('../models/EmployeeAvailability');
 const dateHelpers = require('../utils/dateHelpers');
 const { slotWithinAvailability, toMinutes, weekdayOfDateKey } = require('./availabilityService');
+const { getOrgTimeZone, DEFAULT_TIME_ZONE } = require('../utils/orgTimeZone');
 
-const TZ = 'Australia/Sydney';
+const TZ = DEFAULT_TIME_ZONE;
 const DEFAULT_MAX_WEEKLY_HOURS = 38;
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -27,8 +28,8 @@ const weekKeyForDateKey = (dateKey) => {
   const diff = (jsDay + 6) % 7; // days since Monday
   return addDays(dateKey, -diff);
 };
-const dateKeyOfSydney = (date) => {
-  const p = dateHelpers.getZonedDateParts(new Date(date), TZ);
+const dateKeyOfSydney = (date, timeZone = TZ) => {
+  const p = dateHelpers.getZonedDateParts(new Date(date), timeZone);
   return `${p.year}-${pad2(p.month)}-${pad2(p.day)}`;
 };
 const hhmmOf = (value) => {
@@ -36,22 +37,22 @@ const hhmmOf = (value) => {
   if (!m) return '';
   return `${pad2(Number(m[1]))}:${m[2]}`;
 };
-const instantRange = (dateKey, startTime, endTime) => {
+const instantRange = (dateKey, startTime, endTime, timeZone = TZ) => {
   const [y, m, d] = parseKey(dateKey);
   const s = toMinutes(startTime);
   const e = toMinutes(endTime);
-  const startAt = dateHelpers.zonedWallClockToUtc(y, m, d, Math.floor(s / 60), s % 60, TZ);
-  let endAt = dateHelpers.zonedWallClockToUtc(y, m, d, Math.floor(e / 60), e % 60, TZ);
+  const startAt = dateHelpers.zonedWallClockToUtc(y, m, d, Math.floor(s / 60), s % 60, timeZone);
+  let endAt = dateHelpers.zonedWallClockToUtc(y, m, d, Math.floor(e / 60), e % 60, timeZone);
   if (endAt <= startAt) endAt = new Date(endAt.getTime() + 24 * 60 * 60 * 1000);
   return { startAt, endAt };
 };
 
-const normalizeKey = (value) => {
+const normalizeKey = (value, timeZone = TZ) => {
   const iso = dateHelpers.normalizeToIsoDate(value);
   if (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   if (value) {
     const d = new Date(value);
-    if (!Number.isNaN(d.getTime())) return dateKeyOfSydney(d);
+    if (!Number.isNaN(d.getTime())) return dateKeyOfSydney(d, timeZone);
   }
   return '';
 };
@@ -61,6 +62,7 @@ const normalizeKey = (value) => {
  */
 async function buildContext({ organizationId, options = {}, excludeDraftId = null }) {
   const orgId = String(organizationId);
+  const timeZone = await getOrgTimeZone(orgId);
 
   const memberships = await UserOrganization.find({ organizationId: orgId, isActive: true })
     .select('userId')
@@ -106,15 +108,15 @@ async function buildContext({ organizationId, options = {}, excludeDraftId = nul
   const timeOff = await Request.find({ organizationId: orgId, type: 'TimeOff', status: 'Approved' }).lean();
   for (const req of timeOff) {
     const details = req.details || {};
-    const startKey = normalizeKey(details.startDate);
-    const endKey = normalizeKey(details.endDate) || startKey;
+    const startKey = normalizeKey(details.startDate, timeZone);
+    const endKey = normalizeKey(details.endDate, timeZone) || startKey;
     if (!startKey) continue;
     leave.push({ userId: String(req.userId), userEmail: String(req.createdBy || '').toLowerCase(), startKey, endKey });
   }
   const legacyLeave = await LeaveRequest.find({ organizationId: orgId, status: 'Approved' }).lean();
   for (const l of legacyLeave) {
-    const startKey = normalizeKey(l.startDate);
-    const endKey = normalizeKey(l.endDate) || startKey;
+    const startKey = normalizeKey(l.startDate, timeZone);
+    const endKey = normalizeKey(l.endDate, timeZone) || startKey;
     if (!startKey) continue;
     leave.push({ userId: String(l.userId), userEmail: String(l.createdBy || '').toLowerCase(), startKey, endKey });
   }
@@ -146,11 +148,11 @@ async function buildContext({ organizationId, options = {}, excludeDraftId = nul
     if (!clientByEmployee.has(email)) clientByEmployee.set(email, new Set());
     clientByEmployee.get(email).add(String(assignment.clientId));
     for (const item of assignment.schedule || []) {
-      const dateKey = normalizeKey(item.date);
+      const dateKey = normalizeKey(item.date, timeZone);
       const start = hhmmOf(item.startTime);
       const end = hhmmOf(item.endTime);
       if (!dateKey || !start || !end) continue;
-      const { startAt, endAt } = instantRange(dateKey, start, end);
+      const { startAt, endAt } = instantRange(dateKey, start, end, timeZone);
       const breakMins = Number.parseInt(String(item.break || '0'), 10) || 0;
       const hours = Math.max(0, (endAt - startAt) / 3600000 - breakMins / 60);
       addInterval(email, startAt, endAt, 'assignment');
@@ -173,7 +175,7 @@ async function buildContext({ organizationId, options = {}, excludeDraftId = nul
     if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime())) continue;
     const hours = Math.max(0, (endAt - startAt) / 3600000 - (Number(shift.breakDuration) || 0) / 60);
     addInterval(email, startAt, endAt, 'shift');
-    addHours(email, dateKeyOfSydney(startAt), hours);
+    addHours(email, dateKeyOfSydney(startAt, timeZone), hours);
   }
 
   // Active certifications by user.
@@ -203,6 +205,7 @@ async function buildContext({ organizationId, options = {}, excludeDraftId = nul
 
   return {
     organizationId: orgId,
+    timeZone,
     options: {
       maxWeeklyHours: options.maxWeeklyHours || null,
       respectCertifications: options.respectCertifications !== false,

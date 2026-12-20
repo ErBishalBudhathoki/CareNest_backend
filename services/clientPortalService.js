@@ -17,6 +17,7 @@ const {
   toShiftDateTime,
   ENFORCE_SHIFT_CHAT_WINDOW,
 } = require('./chatWindowPolicy');
+const { getOrgTimeZone } = require('../utils/orgTimeZone');
 
 const DEFAULT_GEOFENCE_VISIBILITY_RADIUS_METERS = 800;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -36,9 +37,9 @@ const createHttpError = (statusCode, message) => {
   return error;
 };
 
-const buildShiftBounds = (dateValue, startTimeValue, endTimeValue) => {
-  const startAt = toShiftDateTime(dateValue, startTimeValue);
-  const endCandidate = toShiftDateTime(dateValue, endTimeValue);
+const buildShiftBounds = (dateValue, startTimeValue, endTimeValue, timeZone = 'Australia/Sydney') => {
+  const startAt = toShiftDateTime(dateValue, startTimeValue, timeZone);
+  const endCandidate = toShiftDateTime(dateValue, endTimeValue, timeZone);
 
   if (!startAt || !endCandidate) {
     return {
@@ -249,7 +250,7 @@ class ClientPortalService {
     };
   }
 
-  flattenAppointments(assignments, workerByEmail) {
+  flattenAppointments(assignments, workerByEmail, timeZone = 'Australia/Sydney') {
     const appointments = [];
 
     assignments.forEach((assignment) => {
@@ -266,7 +267,8 @@ class ClientPortalService {
         const { startAt, endAt } = buildShiftBounds(
           item?.date,
           item?.startTime,
-          item?.endTime
+          item?.endTime,
+          timeZone
         );
 
         appointments.push({
@@ -301,7 +303,8 @@ class ClientPortalService {
 
   async findAppointmentContext(clientContext, appointmentId) {
     const { assignments, workerByEmail } = await this.getClientAssignments(clientContext);
-    const appointments = this.flattenAppointments(assignments, workerByEmail);
+    const orgTimeZone = await getOrgTimeZone(clientContext.client.organizationId);
+    const appointments = this.flattenAppointments(assignments, workerByEmail, orgTimeZone);
 
     const appointment = appointments.find((item) => item.appointmentId === appointmentId);
 
@@ -324,7 +327,8 @@ class ClientPortalService {
     });
 
     const { assignments, workerByEmail } = await this.getClientAssignments(clientContext);
-    const appointments = this.flattenAppointments(assignments, workerByEmail);
+    const orgTimeZone = await getOrgTimeZone(clientContext.client.organizationId);
+    const appointments = this.flattenAppointments(assignments, workerByEmail, orgTimeZone);
 
     const now = new Date();
 
@@ -407,7 +411,8 @@ class ClientPortalService {
   async getAppointments(authUser) {
     const clientContext = await this.resolveClientContext({ authUser });
     const { assignments, workerByEmail } = await this.getClientAssignments(clientContext);
-    const appointments = this.flattenAppointments(assignments, workerByEmail);
+    const orgTimeZone = await getOrgTimeZone(clientContext.client.organizationId);
+    const appointments = this.flattenAppointments(assignments, workerByEmail, orgTimeZone);
 
     const list = appointments.map((appt) => ({
       id: appt.scheduleId,
@@ -454,10 +459,12 @@ class ClientPortalService {
     }).lean();
 
     const now = new Date();
+    const appointmentTimeZone = await getOrgTimeZone(clientContext.client.organizationId);
     const { startAt, endAt } = buildShiftBounds(
       scheduleItem.date,
       scheduleItem.startTime,
-      scheduleItem.endTime
+      scheduleItem.endTime,
+      appointmentTimeZone
     );
 
     const detail = {
@@ -849,7 +856,8 @@ class ClientPortalService {
     });
 
     const { assignments, workerByEmail } = await this.getClientAssignments(clientContext);
-    const appointments = this.flattenAppointments(assignments, workerByEmail);
+    const orgTimeZone = await getOrgTimeZone(clientContext.client.organizationId);
+    const appointments = this.flattenAppointments(assignments, workerByEmail, orgTimeZone);
     const now = new Date();
 
     const completedAppointments = appointments

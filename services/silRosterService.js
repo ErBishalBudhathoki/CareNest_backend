@@ -10,6 +10,7 @@ const dateHelpers = require('../utils/dateHelpers');
 const logger = require('../config/logger');
 
 const DAY_INDEX = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+const { getOrgTimeZone } = require('../utils/orgTimeZone');
 const DEFAULT_TZ = 'Australia/Sydney';
 
 /**
@@ -86,7 +87,7 @@ class SILRosterService {
    *   | { noPattern } | { roc, week, created, skipped }
    */
   async materializeRocShifts(organizationId, rosterOfCareId, opts = {}, actor = '') {
-    const timezone = opts.timezone || DEFAULT_TZ;
+    const timezone = opts.timezone || (await getOrgTimeZone(organizationId));
     const roc = await SILRosterOfCare.findOne({ _id: rosterOfCareId, organizationId });
     if (!roc) return { notFound: true };
     if (!['active', 'under_review'].includes(roc.status)) {
@@ -177,7 +178,7 @@ class SILRosterService {
       throw err;
     }
 
-    const tz = timezone || DEFAULT_TZ;
+    const tz = timezone || (await getOrgTimeZone(organizationId));
     const week = SILRosterService.startOfWeek(weekStarting);
     // The week boundary must be the org-local Monday 00:00, not UTC midnight —
     // shifts are created in Australia/Sydney, so a Monday 09:00 AEDT shift is
@@ -242,7 +243,7 @@ class SILRosterService {
         // `toISOString()` would print the UTC date, which is the previous
         // calendar day for morning shifts east of UTC (e.g. a Sydney Monday
         // 09:00 shift is stored as Sunday 22:00Z and would read 2026-10-18).
-        const startParts = dateHelpers.getZonedDateParts(shift.startTime, timezone);
+        const startParts = dateHelpers.getZonedDateParts(shift.startTime, tz);
         const localDate = [
           String(startParts.year).padStart(2, '0'),
           String(startParts.month).padStart(2, '0'),
