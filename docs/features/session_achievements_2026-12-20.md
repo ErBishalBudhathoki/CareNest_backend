@@ -297,11 +297,83 @@ frontend API wrapper → viewmodel → backend route → controller → service 
 
 ---
 
+## 3.5 Follow-up: location sharing, shift window, and client identity
+
+### Location sharing setting (worker side)
+
+- `NotificationPreference.locationSharingEnabled` (default **true**) is exposed
+  through the notification preferences API.
+- The worker's **Notification Settings** (Employee Home → Personal Settings →
+  Smart Notifications → *Geofence Settings*) now has a **Share Live Location**
+  toggle: *"Let your organisation see your location while on shift"*.
+- `WorkerLocationPublisher` only starts/publishes while the setting is on. If
+  the worker turns it off mid-shift, the publisher closes the tracking session
+  (`tracking/stop`) and the portal stops showing location. Turning it back on
+  resumes publishing for the same shift.
+- Reopening an active shift's appointment screen after an app restart resumes
+  publishing for the shift covering now.
+
+![Share Live Location setting](screenshots/share_live_location_setting_pixel.jpg)
+
+### On-shift requirement (±30 minutes)
+
+- The backend resolves the appointment's scheduled shift window in
+  **Australia/Sydney** wall clock and only exposes location while
+  `now ∈ [start − tolerance, end + tolerance]`; `TRACKING_SHIFT_TOLERANCE_MINUTES`
+  (default **30**). Start, update and read endpoints enforce it; a worker with
+  sharing disabled is rejected with 403.
+- The worker app picks the schedule slot covering the current time (falling
+  back to the first slot today) when choosing which appointment id to publish.
+
+### Bug found during the two-device test
+
+Turning sharing off closed the session; turning it back on made
+`tracking/update` fail with `E11000 duplicate key` because `appointmentId` is
+unique and `updateWorkerLocation` tried to `create` a second session row.
+Fixed by restarting the existing session in place with `findOneAndUpdate`
+upsert (regression test added).
+
+### Client identity instead of MongoDB IDs
+
+- Portal headers (Appointment Timeline, Secure Messaging ledger, Service
+  Confirmation ledger) now show **`Client: <client email>`** instead of
+  `Client ID: <mongo id>`; the email is passed from the dashboard and falls
+  back to a lookup in the loaded client list.
+- The dashboard's context line no longer prints the organisation MongoDB id
+  (`Organization context loaded • N clients fetched`).
+- Worker/client title fallbacks no longer truncate MongoDB ids; they show the
+  resolved name or "Worker"/"Client".
+
+| Timeline | Messaging ledger | Confirmation ledger |
+|---|---|---|
+| ![Timeline](screenshots/appointment_timeline_client_email.jpg) | ![Messaging](screenshots/messaging_audit_client_email.jpg) | ![Confirmation](screenshots/service_confirmation_ledger_client_email.jpg) |
+
+### Two-device verification (emulator = admin, Pixel 7a = worker)
+
+1. Created the QA worker login (`billing.worker@mailinator.com`, employee of
+   Onboard Care Co, onboarding completed) and added a 16:00–20:00 shift for
+   today on Nia Ndia's assignment.
+2. Worker on **Pixel 7a**: clocked in on the shift → publisher sent
+   `tracking/start` + `tracking/update` with real GPS (permission already
+   granted).
+3. Admin on the **emulator** → Real-Time Portal → Live Insights: **LIVE**
+   badge, status `active`, accuracy and "Just now" update; dashboard tile
+   showed *Session active · Updated Just now*.
+4. Worker toggled **Share Live Location** off and saved → `tracking/stop` was
+   sent; admin's Live Insights (10 s poll) returned to **No Active Insights**.
+5. Worker toggled it back on → publisher resumed; after the duplicate-key fix
+   the session restarted and admin's Live Insights showed **LIVE** again.
+6. Also verified the worker settings save reaches the backend preferences API.
+
+![Live Insights active](screenshots/live_insights_active.jpg)
+
+---
+
 ## 4. Tests, builds, and deployments
 
 | Area | Tests | Result |
 |---|---|---|
-| Backend — full suite | 146 suites | **1606 passed** |
+| Backend — full suite | 146 suites | **1609 passed** |
 | Backend — new | `tests/unit/digitalSignatureService.test.js` (5), `realtimeTrackingService.test.js` (5), `messagingPortal.test.js` (4), `staleTrackingCron.test.js` (1) | Pass |
 | Backend — updated | `onboardingAdminSuperannuation.test.js` (ObjectId regression) | Pass |
 | Flutter — new | `test/app/features/realtime_portal/realtime_portal_repository_test.dart` (6), `realtime_portal_viewmodels_test.dart` (3), `admin_superannuation_view_test.dart` (6 incl. light/dark theme assertions) | Pass |
@@ -315,7 +387,9 @@ frontend API wrapper → viewmodel → backend route → controller → service 
 - `c0dce9e` ObjectId fix
 - `c32c303` realtime portal backend fixes
 - `52a9d28` admin audit must not clear participant unread flags
-- `03c0c0e`, `1feb249` documentation
+- `03c0c0e`, `1feb249`, `38b620a` documentation
+- `fc3d921` location-sharing setting + shift-window (±30 min) gating
+- `80139d0` restart closed tracking session on update (E11000 fix)
 
 Frontend commits on `main` (local, matching the existing unpushed state):
 
@@ -323,6 +397,7 @@ Frontend commits on `main` (local, matching the existing unpushed state):
 - `e3339b60` required superannuation labels with `*`
 - `60660956` superannuation card theme fix + theme tests
 - `97199b47` realtime portal REST polling, worker publish, read state, admin scoping
+- `a4947b69` location-sharing setting, shift-window gating, client email headers
 
 ---
 
