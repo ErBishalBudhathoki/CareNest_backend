@@ -880,14 +880,19 @@ exports.markConversationRead = async ({ conversationId, authUser }) => {
   }
 
   const now = new Date();
-  const result = await SecureMessage.updateMany(
-    {
-      conversationId,
-      read: { $ne: true },
-      senderId: { $nin: tokensToReset },
-    },
-    { $set: { read: true, readAt: now, readBy: tokensToReset[0] } }
-  );
+  // Only a participant reading the thread flips message read flags; an admin
+  // auditing it must not clear the worker's/client's unread state.
+  const isParticipant = callerTokens.some((token) => conversationTokens.includes(token));
+  const result = isParticipant
+    ? await SecureMessage.updateMany(
+        {
+          conversationId,
+          read: { $ne: true },
+          senderId: { $nin: tokensToReset },
+        },
+        { $set: { read: true, readAt: now, readBy: tokensToReset[0] } }
+      )
+    : { modifiedCount: 0 };
 
   const unreadCount = {
     ...(conversation.unreadCount || {}),
