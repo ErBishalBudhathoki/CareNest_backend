@@ -579,4 +579,87 @@ describe('autoScheduleService.approveDraft', () => {
     expect(mockAssignmentCreate).not.toHaveBeenCalled();
     expect(draft.status).toBe('draft');
   });
+
+  test('SIL multi-staff slots at the same time each get their own shift; unassigned shift is reused', async () => {
+    mockUserOrgFind.mockReturnValue(chain([{ userId: EMP1 }, { userId: EMP2 }]));
+    mockUserFind.mockReturnValue(
+      chain([
+        { _id: EMP1, email: 'alice@x.com', firstName: 'Alice', lastName: 'A', employmentType: 'permanent_pt', role: 'employee', roles: ['employee'] },
+        { _id: EMP2, email: 'bob@x.com', firstName: 'Bob', lastName: 'B', employmentType: 'permanent_ft', role: 'employee', roles: ['employee'] },
+      ])
+    );
+    const baseSil = {
+      kind: 'sil_shift',
+      clientId: CLIENT_ID,
+      clientEmail: 'c@x.com',
+      date: '2026-12-25',
+      startTime: '22:00',
+      endTime: '05:00',
+      startAt: new Date('2026-12-25T11:00:00.000Z'),
+      endAt: new Date('2026-12-25T18:00:00.000Z'),
+      breakMinutes: 0,
+      highIntensity: false,
+      shiftType: 'active_night',
+      rosterOfCareId: ROC_ID,
+      supportItems: [{ itemNumber: '0115', itemName: 'Active night', unit: 'H' }],
+      status: 'proposed',
+      requiredCertificationIds: [],
+    };
+    const draft = mockDraftDoc([
+      { ...baseSil, slotId: 'slot-a', employeeId: EMP1, employeeEmail: 'alice@x.com', employeeName: 'Alice A', requiredStaffIndex: 0 },
+      { ...baseSil, slotId: 'slot-b', employeeId: EMP2, employeeEmail: 'bob@x.com', employeeName: 'Bob B', requiredStaffIndex: 1 },
+    ]);
+    mockDraftFindOne.mockResolvedValue(draft);
+
+    const result = await autoScheduleService.approveDraft({ organizationId: ORG, draftId: draft._id, actor: 'admin@x.com' });
+    expect(result.approved).toHaveLength(2);
+    expect(result.failed).toHaveLength(0);
+    expect(mockShiftCreate).toHaveBeenCalledTimes(2);
+    expect(mockShiftCreate.mock.calls.map((c) => c[0].employeeEmail).sort()).toEqual(['alice@x.com', 'bob@x.com']);
+  });
+
+  test('approval reuses an unassigned materialised SIL shift', async () => {
+    mockUserOrgFind.mockReturnValue(chain([{ userId: EMP1 }]));
+    mockUserFind.mockReturnValue(
+      chain([{ _id: EMP1, email: 'alice@x.com', firstName: 'Alice', lastName: 'A', employmentType: 'permanent_pt', role: 'employee', roles: ['employee'] }])
+    );
+    const unassigned = {
+      _id: '64b0000000000000000000b9',
+      employeeEmail: '',
+      status: 'pending',
+      save: jest.fn(async function save() {}),
+    };
+    mockShiftFindOne.mockResolvedValueOnce(null).mockResolvedValueOnce(unassigned);
+    const draft = mockDraftDoc([
+      {
+        slotId: 'slot-1',
+        kind: 'sil_shift',
+        clientId: CLIENT_ID,
+        clientEmail: 'c@x.com',
+        date: '2026-12-25',
+        startTime: '22:00',
+        endTime: '05:00',
+        startAt: new Date('2026-12-25T11:00:00.000Z'),
+        endAt: new Date('2026-12-25T18:00:00.000Z'),
+        breakMinutes: 0,
+        highIntensity: false,
+        shiftType: 'active_night',
+        rosterOfCareId: ROC_ID,
+        supportItems: [],
+        employeeId: EMP1,
+        employeeEmail: 'alice@x.com',
+        employeeName: 'Alice A',
+        status: 'proposed',
+        requiredCertificationIds: [],
+      },
+    ]);
+    mockDraftFindOne.mockResolvedValue(draft);
+
+    const result = await autoScheduleService.approveDraft({ organizationId: ORG, draftId: draft._id, actor: 'admin@x.com' });
+    expect(result.approved).toHaveLength(1);
+    expect(mockShiftCreate).not.toHaveBeenCalled();
+    expect(unassigned.employeeEmail).toBe('alice@x.com');
+    expect(unassigned.status).toBe('approved');
+    expect(unassigned.save).toHaveBeenCalled();
+  });
 });

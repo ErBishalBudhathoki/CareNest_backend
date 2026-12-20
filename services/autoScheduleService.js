@@ -213,20 +213,25 @@ class AutoScheduleService {
 
       try {
         if (slot.kind === 'sil_shift') {
-          const existing = await Shift.findOne({
+          // A SIL shift can need several staff (ratio rules): each slot is one
+          // staff member, so match on the employee first, then reuse an
+          // unassigned materialised shift, else create a shift for this employee.
+          const shiftQuery = {
             organizationId: orgId,
             silRosterOfCareId: slot.rosterOfCareId,
             clientId: slot.clientId,
             startTime: slot.startAt,
             status: { $ne: 'cancelled' },
+          };
+          let existing = await Shift.findOne({
+            ...shiftQuery,
+            employeeEmail: slot.employeeEmail,
           });
-          if (existing && existing.employeeEmail && existing.employeeEmail !== slot.employeeEmail) {
-            failed.push({
-              slotId: slot.slotId,
-              employeeEmail: slot.employeeEmail,
-              reasons: ['Shift is already assigned to another employee'],
+          if (!existing) {
+            existing = await Shift.findOne({
+              ...shiftQuery,
+              $or: [{ employeeEmail: { $in: [null, ''] } }, { employeeEmail: { $exists: false } }],
             });
-            continue;
           }
           if (existing) {
             existing.employeeId = slot.employeeId;
