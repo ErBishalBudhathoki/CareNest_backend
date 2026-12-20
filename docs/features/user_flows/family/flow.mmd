@@ -1,0 +1,20 @@
+flowchart LR
+  subgraph home["Entry"]
+    family_home["Family Dashboard"]
+  end
+  subgraph appointments["Appointments"]
+    family_appointments["Appointments"]
+    family_appointment_detail["Appointment Detail"]
+  end
+  subgraph invoices["Invoices"]
+    family_invoices["Invoices"]
+    family_invoice_detail["Invoice Detail"]
+  end
+  subgraph messaging["Messaging"]
+    family_messaging["Secure Messaging"]
+  end
+  family_home --> family_appointments
+  family_appointments --> family_appointment_detail
+  family_home --> family_invoices
+  family_invoices --> family_invoice_detail
+  family_home --> family_messaging

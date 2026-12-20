@@ -1,0 +1,68 @@
+flowchart LR
+  subgraph home["Entry"]
+    employee_home["Employee Dashboard"]
+  end
+  subgraph shifts["Shifts & Time"]
+    employee_time_clock["Time Clock"]
+    employee_timesheet["Timesheet"]
+    employee_clock_requests["Time Clock Requests"]
+    employee_shift_detail["Shift Detail"]
+    employee_shift_exchange["Shift Exchange"]
+  end
+  subgraph leave["Leave & Availability"]
+    employee_leave["Leave Insights"]
+    employee_leave_request["New Leave Request"]
+    employee_availability["My Availability"]
+  end
+  subgraph pay["Pay & Banking"]
+    employee_earnings["Earnings Dashboard"]
+    employee_payslips["My Payslips"]
+    employee_superannuation["Superannuation"]
+    employee_bank_details["Bank Details"]
+  end
+  subgraph compliance["Training & Compliance"]
+    employee_training["Training & Compliance"]
+    employee_training_certifications["Certifications"]
+    employee_training_modules["Training Modules"]
+    employee_training_compliance["Compliance Checklists"]
+  end
+  subgraph tools["Expenses & Tools"]
+    employee_expenses["Expense Management"]
+    employee_expense_add["Add Expense"]
+    employee_mileage["Mileage Tracker"]
+    employee_notifications["Notification Settings"]
+    employee_offline_sync["Offline Sync"]
+  end
+  subgraph settings["Settings"]
+    employee_settings["Settings"]
+    employee_settings_change_password["Change Password"]
+    employee_settings_date_format["Date Format Settings"]
+    employee_settings_theme["Theme Settings"]
+    employee_settings_feedback["Submit Feedback"]
+  end
+  employee_home --> employee_time_clock
+  employee_time_clock --> employee_timesheet
+  employee_time_clock --> employee_clock_requests
+  employee_home --> employee_shift_detail
+  employee_home --> employee_shift_exchange
+  employee_home --> employee_leave
+  employee_leave --> employee_leave_request
+  employee_home --> employee_availability
+  employee_home --> employee_earnings
+  employee_home --> employee_payslips
+  employee_home --> employee_superannuation
+  employee_home --> employee_bank_details
+  employee_home --> employee_training
+  employee_training --> employee_training_certifications
+  employee_training --> employee_training_modules
+  employee_training --> employee_training_compliance
+  employee_home --> employee_expenses
+  employee_expenses --> employee_expense_add
+  employee_home --> employee_mileage
+  employee_home --> employee_notifications
+  employee_home --> employee_offline_sync
+  employee_home --> employee_settings
+  employee_settings --> employee_settings_change_password
+  employee_settings --> employee_settings_date_format
+  employee_settings --> employee_settings_theme
+  employee_settings --> employee_settings_feedback

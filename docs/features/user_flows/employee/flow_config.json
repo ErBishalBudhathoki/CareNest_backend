@@ -1,0 +1,292 @@
+{
+  "role": "employee",
+  "title": "CareNest Employee App \u2014 Screen Flow",
+  "meta": "Interactive flow diagram of every CareNest employee (worker) app screen captured from the app: the employee dashboard with upcoming shifts and quick actions, time clock and timesheet, leave insights and requests, training and compliance, expenses, shift exchange, mileage, earnings, payslips, availability, superannuation, notifications, offline sync, banking and settings, with full-length scroll-stitched screenshots.",
+  "footer": "Captured from the CareNest development build on an Android emulator (logged in as the QA worker in the NSW organisation). Every card shows the full-length scroll-stitched screenshot. Screens are grouped by the area of the employee dashboard that opens them.",
+  "domains": [
+    {
+      "id": "home",
+      "title": "Entry"
+    },
+    {
+      "id": "shifts",
+      "title": "Shifts & Time"
+    },
+    {
+      "id": "leave",
+      "title": "Leave & Availability"
+    },
+    {
+      "id": "pay",
+      "title": "Pay & Banking"
+    },
+    {
+      "id": "compliance",
+      "title": "Training & Compliance"
+    },
+    {
+      "id": "tools",
+      "title": "Expenses & Tools"
+    },
+    {
+      "id": "settings",
+      "title": "Settings"
+    }
+  ],
+  "colors": {
+    "home": [
+      "#ffd027",
+      "#ffd027"
+    ],
+    "shifts": [
+      "#1d4ed8",
+      "#3b6ef5"
+    ],
+    "leave": [
+      "#0f766e",
+      "#19a394"
+    ],
+    "pay": [
+      "#eb3a24",
+      "#ff5a45"
+    ],
+    "compliance": [
+      "#7c3aed",
+      "#9a6bff"
+    ],
+    "tools": [
+      "#b45309",
+      "#f59e0b"
+    ],
+    "settings": [
+      "#b4236b",
+      "#f06aa0"
+    ]
+  },
+  "domainEntry": {
+    "shifts": "employee_home",
+    "leave": "employee_home",
+    "pay": "employee_home",
+    "compliance": "employee_home",
+    "tools": "employee_home",
+    "settings": "employee_home"
+  },
+  "nodes": [
+    {
+      "id": "employee_home",
+      "title": "Employee Dashboard",
+      "subtitle": "Home: greeting, upcoming shifts, quick actions, personal settings and banking",
+      "domain": "home",
+      "kind": "base",
+      "parents": []
+    },
+    {
+      "id": "employee-time-clock",
+      "title": "Time Clock",
+      "subtitle": "Clock in / out and work hours with requests and timesheet tabs",
+      "domain": "shifts",
+      "kind": "tile",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-timesheet",
+      "title": "Timesheet",
+      "subtitle": "Time Clock \u2192 Timesheet tab: recorded work hours by date",
+      "domain": "shifts",
+      "kind": "sub",
+      "parent": "employee-time-clock"
+    },
+    {
+      "id": "employee-clock-requests",
+      "title": "Time Clock Requests",
+      "subtitle": "Time Clock \u2192 Requests tab: shift and timesheet correction requests",
+      "domain": "shifts",
+      "kind": "sub",
+      "parent": "employee-time-clock"
+    },
+    {
+      "id": "employee-shift-detail",
+      "title": "Shift Detail",
+      "subtitle": "Opened from an upcoming shift card on the dashboard",
+      "domain": "shifts",
+      "kind": "sub",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-shift-exchange",
+      "title": "Shift Exchange",
+      "subtitle": "Open shifts and my offers: offer swaps or claim open shifts",
+      "domain": "shifts",
+      "kind": "tile",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-leave",
+      "title": "Leave Insights",
+      "subtitle": "Leave balances, forecast and requests",
+      "domain": "leave",
+      "kind": "tile",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-leave-request",
+      "title": "New Leave Request",
+      "subtitle": "Leave Insights \u2192 New Request: leave type, dates, hours and reason",
+      "domain": "leave",
+      "kind": "sub",
+      "parent": "employee-leave"
+    },
+    {
+      "id": "employee-availability",
+      "title": "My Availability",
+      "subtitle": "Weekly availability windows, date exceptions and max weekly hours for Smart Scheduling",
+      "domain": "leave",
+      "kind": "tile",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-earnings",
+      "title": "Earnings Dashboard",
+      "subtitle": "Pay summary, projections, earnings history and expense totals",
+      "domain": "pay",
+      "kind": "tile",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-payslips",
+      "title": "My Payslips",
+      "subtitle": "View, download and share issued payslips",
+      "domain": "pay",
+      "kind": "tile",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-superannuation",
+      "title": "Superannuation",
+      "subtitle": "Super fund type, fund details and member number used on payslips",
+      "domain": "pay",
+      "kind": "tile",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-bank-details",
+      "title": "Bank Details",
+      "subtitle": "Banking & Payouts: BSB and account for salary payouts",
+      "domain": "pay",
+      "kind": "tile",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-training",
+      "title": "Training & Compliance",
+      "subtitle": "Hub for certifications, training modules and compliance checklists",
+      "domain": "compliance",
+      "kind": "tile",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-training-certifications",
+      "title": "Certifications",
+      "subtitle": "Training & Compliance \u2192 Certifications: upload and manage certifications",
+      "domain": "compliance",
+      "kind": "sub",
+      "parent": "employee-training"
+    },
+    {
+      "id": "employee-training-modules",
+      "title": "Training Modules",
+      "subtitle": "Training & Compliance \u2192 Training Modules: complete mandatory training",
+      "domain": "compliance",
+      "kind": "sub",
+      "parent": "employee-training"
+    },
+    {
+      "id": "employee-training-compliance",
+      "title": "Compliance Checklists",
+      "subtitle": "Training & Compliance \u2192 Compliance Checklists: daily and weekly checks",
+      "domain": "compliance",
+      "kind": "sub",
+      "parent": "employee-training"
+    },
+    {
+      "id": "employee-expenses",
+      "title": "Expense Management",
+      "subtitle": "Expense dashboard, list, add expense, reports and approvals tabs",
+      "domain": "tools",
+      "kind": "tile",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-expense-add",
+      "title": "Add Expense",
+      "subtitle": "Expense Management \u2192 Add Expense tab",
+      "domain": "tools",
+      "kind": "sub",
+      "parent": "employee-expenses"
+    },
+    {
+      "id": "employee-mileage",
+      "title": "Mileage Tracker",
+      "subtitle": "Manual trip entry and logged mileage",
+      "domain": "tools",
+      "kind": "tile",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-notifications",
+      "title": "Notification Settings",
+      "subtitle": "Share live location, geofence notifications, smart features and quiet hours",
+      "domain": "tools",
+      "kind": "tile",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-offline-sync",
+      "title": "Offline Sync",
+      "subtitle": "Offline mode: sync status and pending changes",
+      "domain": "tools",
+      "kind": "tile",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-settings",
+      "title": "Settings",
+      "subtitle": "Employee settings tab: account, teams, organisation, app settings and danger zone",
+      "domain": "settings",
+      "kind": "sub",
+      "parent": "employee_home"
+    },
+    {
+      "id": "employee-settings-change-password",
+      "title": "Change Password",
+      "subtitle": "Settings \u2192 Change Password",
+      "domain": "settings",
+      "kind": "sub",
+      "parent": "employee-settings"
+    },
+    {
+      "id": "employee-settings-date-format",
+      "title": "Date Format Settings",
+      "subtitle": "Settings \u2192 Date Format",
+      "domain": "settings",
+      "kind": "sub",
+      "parent": "employee-settings"
+    },
+    {
+      "id": "employee-settings-theme",
+      "title": "Theme Settings",
+      "subtitle": "Settings \u2192 Theme",
+      "domain": "settings",
+      "kind": "sub",
+      "parent": "employee-settings"
+    },
+    {
+      "id": "employee-settings-feedback",
+      "title": "Submit Feedback",
+      "subtitle": "Settings \u2192 Submit Feedback",
+      "domain": "settings",
+      "kind": "sub",
+      "parent": "employee-settings"
+    }
+  ]
+}

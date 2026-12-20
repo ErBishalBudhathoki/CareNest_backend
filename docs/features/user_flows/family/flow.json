@@ -1,0 +1,178 @@
+{
+  "title": "CareNest Family Portal \u2014 Screen Flow",
+  "role": "family",
+  "domains": [
+    {
+      "id": "home",
+      "title": "Entry"
+    },
+    {
+      "id": "appointments",
+      "title": "Appointments"
+    },
+    {
+      "id": "invoices",
+      "title": "Invoices"
+    },
+    {
+      "id": "messaging",
+      "title": "Messaging"
+    }
+  ],
+  "domainEntry": {
+    "appointments": "family_home",
+    "invoices": "family_home",
+    "messaging": "family_home"
+  },
+  "nodes": [
+    {
+      "id": "family_home",
+      "title": "Family Dashboard",
+      "subtitle": "Home tab: permission-scoped care updates \u2014 today's appointments, worker location, messaging, invoices, upcoming appointments and service history",
+      "domain": "home",
+      "kind": "base",
+      "parents": [],
+      "screens": [
+        "family_home.png"
+      ],
+      "full": "full/family_home.png",
+      "fullSize": [
+        1080,
+        4840
+      ],
+      "scrolls": [
+        "scroll/family_home_s2.png",
+        "scroll/family_home_s3.png"
+      ]
+    },
+    {
+      "id": "family-appointments",
+      "title": "Appointments",
+      "subtitle": "Appointments tab: upcoming and past services for the client",
+      "domain": "appointments",
+      "kind": "tile",
+      "parents": [
+        "family_home"
+      ],
+      "screens": [
+        "family-appointments.png"
+      ],
+      "parent": "family_home",
+      "full": "full/family-appointments.png",
+      "fullSize": [
+        1080,
+        5768
+      ],
+      "scrolls": [
+        "scroll/family-appointments_s2.png",
+        "scroll/family-appointments_s3.png",
+        "scroll/family-appointments_s4.png",
+        "scroll/family-appointments_s5.png",
+        "scroll/family-appointments_s6.png"
+      ]
+    },
+    {
+      "id": "family-appointment-detail",
+      "title": "Appointment Detail",
+      "subtitle": "Appointment details: date, time, status, support worker and service",
+      "domain": "appointments",
+      "kind": "sub",
+      "parents": [
+        "family-appointments"
+      ],
+      "screens": [
+        "family-appointment-detail.png"
+      ],
+      "parent": "family-appointments",
+      "full": "full/family-appointment-detail.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "id": "family-invoices",
+      "title": "Invoices",
+      "subtitle": "Invoices tab: search, status filters and invoice list",
+      "domain": "invoices",
+      "kind": "tile",
+      "parents": [
+        "family_home"
+      ],
+      "screens": [
+        "family-invoices.png"
+      ],
+      "parent": "family_home",
+      "full": "full/family-invoices.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "id": "family-invoice-detail",
+      "title": "Invoice Detail",
+      "subtitle": "Invoice detail: number, status, total, subtotal and line items",
+      "domain": "invoices",
+      "kind": "sub",
+      "parents": [
+        "family-invoices"
+      ],
+      "screens": [
+        "family-invoice-detail.png"
+      ],
+      "parent": "family-invoices",
+      "full": "full/family-invoice-detail.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "id": "family-messaging",
+      "title": "Secure Messaging",
+      "subtitle": "Open chat with the assigned worker over the encrypted channel",
+      "domain": "messaging",
+      "kind": "tile",
+      "parents": [
+        "family_home"
+      ],
+      "screens": [
+        "family-messaging.png"
+      ],
+      "parent": "family_home",
+      "full": "full/family-messaging.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "family_home",
+      "to": "family-appointments",
+      "label": "Tile"
+    },
+    {
+      "from": "family-appointments",
+      "to": "family-appointment-detail",
+      "label": "Drill-down"
+    },
+    {
+      "from": "family_home",
+      "to": "family-invoices",
+      "label": "Tile"
+    },
+    {
+      "from": "family-invoices",
+      "to": "family-invoice-detail",
+      "label": "Drill-down"
+    },
+    {
+      "from": "family_home",
+      "to": "family-messaging",
+      "label": "Tile"
+    }
+  ]
+}

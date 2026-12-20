@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>CareNest Employee App — Screen Flow</title>
+<meta name="claude:search" content="Interactive flow diagram of every CareNest employee (worker) app screen captured from the app: the employee dashboard with upcoming shifts and quick actions, time clock and timesheet, leave insights and requests, training and compliance, expenses, shift exchange, mileage, earnings, payslips, availability, superannuation, notifications, offline sync, banking and settings, with full-length scroll-stitched screenshots.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap">
+<style>
+:root{
+  --bg:#f3f4f6; --panel:#ffffff; --ink:#12151a; --muted:#5a6470; --line:#c7ccd4;
+  --accent:#1d4ed8; --accent-ink:#ffffff; --edge:#8b94a1; --shadow:rgba(18,21,26,.16);
+  --home:#ffd027; --home-ink:#12151a;
+  --d-shifts:#1d4ed8; --d-leave:#0f766e; --d-pay:#eb3a24; --d-compliance:#7c3aed; --d-tools:#b45309; --d-settings:#b4236b;
+  
+  
+  --on-dark-chip:#ffffff;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1114; --panel:#161a1f; --ink:#eef0f3; --muted:#9aa4b0; --line:#333a44;
+    --accent:#7aa2ff; --accent-ink:#0b1020; --edge:#5f6a78; --shadow:rgba(0,0,0,.55);
+    --home:#ffd027; --home-ink:#12151a;
+    --d-shifts:#3b6ef5; --d-leave:#19a394; --d-pay:#ff5a45; --d-compliance:#9a6bff; --d-tools:#f59e0b; --d-settings:#f06aa0;
+    
+    
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1114; --panel:#161a1f; --ink:#eef0f3; --muted:#9aa4b0; --line:#333a44;
+  --accent:#7aa2ff; --accent-ink:#0b1020; --edge:#5f6a78; --shadow:rgba(0,0,0,.55);
+  --home:#ffd027; --home-ink:#12151a;
+  --d-shifts:#3b6ef5; --d-leave:#19a394; --d-pay:#ff5a45; --d-compliance:#9a6bff; --d-tools:#f59e0b; --d-settings:#f06aa0;
+  
+  
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;font-size:14px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));}
+h1,h2,h3{font-family:"Bricolage Grotesque",Inter,sans-serif;text-wrap:balance;margin:0}
+.mono{font-family:"Space Mono",ui-monospace,monospace}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:2px solid var(--ink);
+  display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding-block:14px}
+.brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+.brand h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.brand .count{font-family:"Space Mono",monospace;font-size:11px;font-weight:700;color:var(--muted)}
+.tools{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+input[type=search]{font:inherit;font-size:13px;padding:8px 12px;border:2px solid var(--ink);background:var(--panel);color:var(--ink);min-width:min(240px,60vw)}
+input[type=search]:focus{outline:2px solid var(--accent);outline-offset:1px}
+button.tool{font:600 12px Inter,sans-serif;padding:8px 12px;border:2px solid var(--ink);background:var(--panel);color:var(--ink);cursor:pointer}
+button.tool:hover{background:var(--ink);color:var(--panel)}
+button.tool[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.layout{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;padding-block:18px 60px;align-items:start}
+@media (max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}}
+nav.rail{position:sticky;top:78px;display:flex;flex-direction:column;gap:4px}
+@media (max-width:820px){nav.rail{position:static;flex-direction:row;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}}
+nav.rail button{display:flex;align-items:center;gap:8px;font:600 12px Inter,sans-serif;padding:7px 9px;border:0;background:transparent;color:var(--ink);cursor:pointer;text-align:left;white-space:nowrap}
+nav.rail button:hover{background:var(--panel)}
+nav.rail button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+nav.rail .dot{width:10px;height:10px;border:1px solid var(--ink);flex:none}
+nav.rail .n{margin-left:auto;font-family:"Space Mono",monospace;font-size:10px;color:var(--muted)}
+nav.rail button[aria-pressed=true] .n{color:var(--panel)}
+.canvas-wrap{min-width:0;overflow-x:auto;padding-bottom:12px;border:2px solid var(--line);background:
+  radial-gradient(circle, var(--line) 1px, transparent 1.2px) 0 0/22px 22px, var(--panel)}
+.canvas{position:relative;display:flex;gap:34px;padding:28px 26px 40px;width:max-content;min-width:100%}
+svg.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+svg.wires path{fill:none;stroke:var(--edge);stroke-width:1.6;opacity:.55}
+svg.wires path.hot{stroke:var(--accent);stroke-width:2.6;opacity:1}
+svg.wires path.dim{opacity:.12}
+.col{display:flex;flex-direction:column;gap:18px;width:238px;flex:none}
+.col-head{display:flex;align-items:center;gap:8px;padding:8px 10px;border:2px solid var(--ink);background:var(--panel);font:700 11px "Space Mono",monospace;letter-spacing:.06em;text-transform:uppercase;position:relative;z-index:2}
+.col-head .dot{width:12px;height:12px;border:1px solid var(--ink);flex:none}
+.col-head .n{margin-left:auto;color:var(--muted)}
+.col-head.home{background:var(--home);color:var(--home-ink)}
+.card{position:relative;z-index:2;display:flex;flex-direction:column;gap:8px;padding:10px;border:2px solid var(--ink);background:var(--panel);box-shadow:4px 4px 0 var(--shadow);cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%;transition:transform .08s ease}
+.card:hover{transform:translate(-1px,-1px)}
+.card:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.card.selected{outline:3px solid var(--accent);outline-offset:2px}
+.card .thumbwrap{position:relative;display:block}
+.card .thumb{display:block;width:100%;height:auto;border:1px solid var(--line);background:#000}
+.card .thumb.crop{aspect-ratio:1080/2400;object-fit:cover;object-position:top}
+.card .fulltag{position:absolute;right:6px;top:6px;font:700 8.5px "Space Mono",monospace;letter-spacing:.05em;padding:3px 5px;border:1px solid var(--ink);background:var(--panel);color:var(--ink);pointer-events:none}
+.card .meta{display:flex;align-items:flex-start;gap:6px}
+.card .bar{width:8px;align-self:stretch;flex:none;border:1px solid var(--ink)}
+.card h3{font-size:13px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
+.card p{margin:2px 0 0;font-size:10.5px;color:var(--muted);line-height:1.3}
+.card .tag{font:700 8.5px "Space Mono",monospace;letter-spacing:.06em;padding:2px 4px;border:1px solid var(--ink);background:var(--panel);color:var(--ink);white-space:nowrap}
+.card.sub{margin-left:18px;width:calc(100% - 18px)}
+.card.sub::before{content:"";position:absolute;left:-19px;top:22px;width:18px;height:2px;background:var(--edge)}
+.card.dim,.col.dim .card{opacity:.22}
+.col-head.dim{opacity:.35}
+.card .num{font:700 9px "Space Mono",monospace;color:var(--muted)}
+.empty{padding:28px;color:var(--muted);font-size:13px}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,92vw);background:var(--panel);border-left:2px solid var(--ink);z-index:40;display:none;flex-direction:column;box-shadow:-8px 0 0 var(--shadow)}
+.drawer.open{display:flex}
+.drawer .dhead{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:2px solid var(--ink);background:var(--bg)}
+.drawer .dhead strong{font-family:"Bricolage Grotesque",sans-serif;font-size:16px}
+.drawer .close{margin-left:auto;font:700 11px "Space Mono",monospace;border:2px solid var(--ink);background:var(--panel);color:var(--ink);padding:6px 8px;cursor:pointer}
+.drawer .dbody{overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.drawer .dbody img{width:100%;border:2px solid var(--ink);background:#000}
+.drawer .shots{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.drawer .shots button{flex:0 0 76%;scroll-snap-align:start;border:2px solid var(--ink);padding:0;background:#000;cursor:zoom-in}
+.drawer .shots img{border:0;display:block}
+.drawer .kicker{font:700 10px "Space Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.drawer .full button{padding:0;border:0;background:none;cursor:zoom-in;display:block;width:100%}
+.drawer .full img{border:2px solid var(--ink);background:#000;display:block}
+.drawer h2{font-size:20px;font-weight:800;letter-spacing:-.02em}
+.drawer .sub{color:var(--muted);font-size:12.5px}
+.drawer .links{display:flex;flex-direction:column;gap:6px}
+.drawer .links button{display:flex;gap:8px;align-items:center;border:2px solid var(--ink);background:var(--panel);color:var(--ink);padding:8px 10px;font:600 12px Inter,sans-serif;cursor:pointer;text-align:left}
+.drawer .links button:hover{background:var(--bg)}
+.drawer .links .arrow{font-family:"Space Mono",monospace;color:var(--muted)}
+.lightbox{position:fixed;inset:0;background:rgba(6,8,12,.92);z-index:60;display:none;align-items:center;justify-content:center;padding:20px;cursor:zoom-out}
+.lightbox.open{display:flex}
+.lightbox img{max-height:100%;max-width:100%;border:2px solid #fff}
+.lightbox .hint{position:absolute;top:14px;left:50%;transform:translateX(-50%);color:#fff;font:700 11px "Space Mono",monospace;letter-spacing:.06em}
+table.list{width:100%;border-collapse:collapse;background:var(--panel);font-size:12px}
+table.list th,table.list td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+table.list th{font:700 10px "Space Mono",monospace;letter-spacing:.06em;text-transform:uppercase;background:var(--bg)}
+.table-wrap{overflow-x:auto;display:none}
+.table-wrap.open{display:block}
+.canvas-wrap.hidden{display:none}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);padding-top:10px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border:1px solid var(--ink);display:inline-block}
+footer{margin-top:22px;font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>CareNest Employee App — Screen Flow</h1>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="tools">
+    <input type="search" id="search" placeholder="Search screens…" aria-label="Search screens">
+    <button class="tool" id="viewBtn" aria-pressed="false">List view</button>
+    <button class="tool" id="themeBtn" title="Toggle theme">Theme</button>
+  </div>
+</header>
+<div class="layout">
+  <nav class="rail" id="rail" aria-label="Domains"></nav>
+  <main style="min-width:0">
+    <div class="canvas-wrap" id="canvasWrap">
+      <div class="canvas" id="canvas">
+        <svg class="wires" id="wires" aria-hidden="true"></svg>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="table-wrap" id="tableWrap"></div>
+    <footer>Captured from the CareNest development build on an Android emulator (logged in as the QA worker in the NSW organisation). Every card shows the full-length scroll-stitched screenshot. Screens are grouped by the area of the employee dashboard that opens them.</footer>
+  </main>
+</div>
+<aside class="drawer" id="drawer" aria-label="Screen details"></aside>
+<div class="lightbox" id="lightbox"><span class="hint">CLICK OR ESC TO CLOSE</span><img id="lightboxImg" alt=""></div>
+<script>
+const FLOW = {"title": "CareNest Employee App \u2014 Screen Flow", "role": "employee", "domains": [{"id": "home", "title": "Entry"}, {"id": "shifts", "title": "Shifts & Time"}, {"id": "leave", "title": "Leave & Availability"}, {"id": "pay", "title": "Pay & Banking"}, {"id": "compliance", "title": "Training & Compliance"}, {"id": "tools", "title": "Expenses & Tools"}, {"id": "settings", "title": "Settings"}], "domainEntry": {"shifts": "employee_home", "leave": "employee_home", "pay": "employee_home", "compliance": "employee_home", "tools": "employee_home", "settings": "employee_home"}, "nodes": [{"id": "employee_home", "title": "Employee Dashboard", "subtitle": "Home: greeting, upcoming shifts, quick actions, personal settings and banking", "domain": "home", "kind": "base", "parents": [], "screens": ["employee_home.png"], "full": "full/employee_home.png", "fullSize": [1080, 9540], "scrolls": ["scroll/employee_home_s2.png", "scroll/employee_home_s3.png", "scroll/employee_home_s4.png", "scroll/employee_home_s5.png", "scroll/employee_home_s6.png", "scroll/employee_home_s7.png", "scroll/employee_home_s8.png", "scroll/employee_home_s9.png"]}, {"id": "employee-time-clock", "title": "Time Clock", "subtitle": "Clock in / out and work hours with requests and timesheet tabs", "domain": "shifts", "kind": "tile", "parents": ["employee_home"], "screens": ["employee-time-clock.png"], "parent": "employee_home", "full": "full/employee-time-clock.png", "fullSize": [1080, 2400]}, {"id": "employee-timesheet", "title": "Timesheet", "subtitle": "Time Clock \u2192 Timesheet tab: recorded work hours by date", "domain": "shifts", "kind": "sub", "parents": ["employee-time-clock"], "screens": ["employee-timesheet.png"], "parent": "employee-time-clock", "full": "full/employee-timesheet.png", "fullSize": [1080, 2920], "scrolls": ["scroll/employee-timesheet_s2.png"]}, {"id": "employee-clock-requests", "title": "Time Clock Requests", "subtitle": "Time Clock \u2192 Requests tab: shift and timesheet correction requests", "domain": "shifts", "kind": "sub", "parents": ["employee-time-clock"], "screens": ["employee-clock-requests.png"], "parent": "employee-time-clock", "full": "full/employee-clock-requests.png", "fullSize": [1080, 2400]}, {"id": "employee-shift-detail", "title": "Shift Detail", "subtitle": "Opened from an upcoming shift card on the dashboard", "domain": "shifts", "kind": "sub", "parents": ["employee_home"], "screens": ["employee-shift-detail.png"], "parent": "employee_home", "full": "full/employee-shift-detail.png", "fullSize": [1080, 4696], "scrolls": ["scroll/employee-shift-detail_s2.png", "scroll/employee-shift-detail_s3.png", "scroll/employee-shift-detail_s4.png"]}, {"id": "employee-shift-exchange", "title": "Shift Exchange", "subtitle": "Open shifts and my offers: offer swaps or claim open shifts", "domain": "shifts", "kind": "tile", "parents": ["employee_home"], "screens": ["employee-shift-exchange.png"], "parent": "employee_home", "full": "full/employee-shift-exchange.png", "fullSize": [1080, 2400]}, {"id": "employee-leave", "title": "Leave Insights", "subtitle": "Leave balances, forecast and requests", "domain": "leave", "kind": "tile", "parents": ["employee_home"], "screens": ["employee-leave.png"], "parent": "employee_home", "full": "full/employee-leave.png", "fullSize": [1080, 2964], "scrolls": ["scroll/employee-leave_s2.png"]}, {"id": "employee-leave-request", "title": "New Leave Request", "subtitle": "Leave Insights \u2192 New Request: leave type, dates, hours and reason", "domain": "leave", "kind": "sub", "parents": ["employee-leave"], "screens": ["employee-leave-request.png"], "parent": "employee-leave", "full": "full/employee-leave-request.png", "fullSize": [1080, 2400]}, {"id": "employee-availability", "title": "My Availability", "subtitle": "Weekly availability windows, date exceptions and max weekly hours for Smart Scheduling", "domain": "leave", "kind": "tile", "parents": ["employee_home"], "screens": ["employee-availability.png"], "parent": "employee_home", "full": "full/employee-availability.png", "fullSize": [1080, 4404], "scrolls": ["scroll/employee-availability_s2.png", "scroll/employee-availability_s3.png"]}, {"id": "employee-earnings", "title": "Earnings Dashboard", "subtitle": "Pay summary, projections, earnings history and expense totals", "domain": "pay", "kind": "tile", "parents": ["employee_home"], "screens": ["employee-earnings.png"], "parent": "employee_home", "full": "full/employee-earnings.png", "fullSize": [1080, 3996], "scrolls": ["scroll/employee-earnings_s2.png", "scroll/employee-earnings_s3.png"]}, {"id": "employee-payslips", "title": "My Payslips", "subtitle": "View, download and share issued payslips", "domain": "pay", "kind": "tile", "parents": ["employee_home"], "screens": ["employee-payslips.png"], "parent": "employee_home", "full": "full/employee-payslips.png", "fullSize": [1080, 2400]}, {"id": "employee-superannuation", "title": "Superannuation", "subtitle": "Super fund type, fund details and member number used on payslips", "domain": "pay", "kind": "tile", "parents": ["employee_home"], "screens": ["employee-superannuation.png"], "parent": "employee_home", "full": "full/employee-superannuation.png", "fullSize": [1080, 2400]}, {"id": "employee-bank-details", "title": "Bank Details", "subtitle": "Banking & Payouts: BSB and account for salary payouts", "domain": "pay", "kind": "tile", "parents": ["employee_home"], "screens": ["employee-bank-details.png"], "parent": "employee_home", "full": "full/employee-bank-details.png", "fullSize": [1080, 4332], "scrolls": ["scroll/employee-bank-details_s2.png", "scroll/employee-bank-details_s3.png"]}, {"id": "employee-training", "title": "Training & Compliance", "subtitle": "Hub for certifications, training modules and compliance checklists", "domain": "compliance", "kind": "tile", "parents": ["employee_home"], "screens": ["employee-training.png"], "parent": "employee_home", "full": "full/employee-training.png", "fullSize": [1080, 2400]}, {"id": "employee-training-certifications", "title": "Certifications", "subtitle": "Training & Compliance \u2192 Certifications: upload and manage certifications", "domain": "compliance", "kind": "sub", "parents": ["employee-training"], "screens": ["employee-training-certifications.png"], "parent": "employee-training", "full": "full/employee-training-certifications.png", "fullSize": [1080, 2892], "scrolls": ["scroll/employee-training-certifications_s2.png"]}, {"id": "employee-training-modules", "title": "Training Modules", "subtitle": "Training & Compliance \u2192 Training Modules: complete mandatory training", "domain": "compliance", "kind": "sub", "parents": ["employee-training"], "screens": ["employee-training-modules.png"], "parent": "employee-training", "full": "full/employee-training-modules.png", "fullSize": [1080, 2400]}, {"id": "employee-training-compliance", "title": "Compliance Checklists", "subtitle": "Training & Compliance \u2192 Compliance Checklists: daily and weekly checks", "domain": "compliance", "kind": "sub", "parents": ["employee-training"], "screens": ["employee-training-compliance.png"], "parent": "employee-training", "full": "full/employee-training-compliance.png", "fullSize": [1080, 2400]}, {"id": "employee-expenses", "title": "Expense Management", "subtitle": "Expense dashboard, list, add expense, reports and approvals tabs", "domain": "tools", "kind": "tile", "parents": ["employee_home"], "screens": ["employee-expenses.png"], "parent": "employee_home", "full": "full/employee-expenses.png", "fullSize": [1080, 2588], "scrolls": ["scroll/employee-expenses_s2.png"]}, {"id": "employee-expense-add", "title": "Add Expense", "subtitle": "Expense Management \u2192 Add Expense tab", "domain": "tools", "kind": "sub", "parents": ["employee-expenses"], "screens": ["employee-expense-add.png"], "parent": "employee-expenses", "full": "full/employee-expense-add.png", "fullSize": [1080, 2400]}, {"id": "employee-mileage", "title": "Mileage Tracker", "subtitle": "Manual trip entry and logged mileage", "domain": "tools", "kind": "tile", "parents": ["employee_home"], "screens": ["employee-mileage.png"], "parent": "employee_home", "full": "full/employee-mileage.png", "fullSize": [1080, 2996], "scrolls": ["scroll/employee-mileage_s2.png"]}, {"id": "employee-notifications", "title": "Notification Settings", "subtitle": "Share live location, geofence notifications, smart features and quiet hours", "domain": "tools", "kind": "tile", "parents": ["employee_home"], "screens": ["employee-notifications.png"], "parent": "employee_home", "full": "full/employee-notifications.png", "fullSize": [1080, 8424], "scrolls": ["scroll/employee-notifications_s2.png", "scroll/employee-notifications_s3.png", "scroll/employee-notifications_s4.png", "scroll/employee-notifications_s5.png", "scroll/employee-notifications_s6.png", "scroll/employee-notifications_s7.png", "scroll/employee-notifications_s8.png"]}, {"id": "employee-offline-sync", "title": "Offline Sync", "subtitle": "Offline mode: sync status and pending changes", "domain": "tools", "kind": "tile", "parents": ["employee_home"], "screens": ["employee-offline-sync.png"], "parent": "employee_home", "full": "full/employee-offline-sync.png", "fullSize": [1080, 2400]}, {"id": "employee-settings", "title": "Settings", "subtitle": "Employee settings tab: account, teams, organisation, app settings and danger zone", "domain": "settings", "kind": "sub", "parents": ["employee_home"], "screens": ["employee-settings.png"], "parent": "employee_home", "full": "full/employee-settings.png", "fullSize": [1080, 4408], "scrolls": ["scroll/employee-settings_s2.png", "scroll/employee-settings_s3.png"]}, {"id": "employee-settings-change-password", "title": "Change Password", "subtitle": "Settings \u2192 Change Password", "domain": "settings", "kind": "sub", "parents": ["employee-settings"], "screens": ["employee-settings-change-password.png"], "parent": "employee-settings", "full": "full/employee-settings-change-password.png", "fullSize": [1080, 2632], "scrolls": ["scroll/employee-settings-change-password_s2.png"]}, {"id": "employee-settings-date-format", "title": "Date Format Settings", "subtitle": "Settings \u2192 Date Format", "domain": "settings", "kind": "sub", "parents": ["employee-settings"], "screens": ["employee-settings-date-format.png"], "parent": "employee-settings", "full": "full/employee-settings-date-format.png", "fullSize": [1080, 2400]}, {"id": "employee-settings-theme", "title": "Theme Settings", "subtitle": "Settings \u2192 Theme", "domain": "settings", "kind": "sub", "parents": ["employee-settings"], "screens": ["employee-settings-theme.png"], "parent": "employee-settings", "full": "full/employee-settings-theme.png", "fullSize": [1080, 2400]}, {"id": "employee-settings-feedback", "title": "Submit Feedback", "subtitle": "Settings \u2192 Submit Feedback", "domain": "settings", "kind": "sub", "parents": ["employee-settings"], "screens": ["employee-settings-feedback.png"], "parent": "employee-settings", "full": "full/employee-settings-feedback.png", "fullSize": [1080, 2400]}], "edges": [{"from": "employee_home", "to": "employee-time-clock", "label": "Tile"}, {"from": "employee-time-clock", "to": "employee-timesheet", "label": "Drill-down"}, {"from": "employee-time-clock", "to": "employee-clock-requests", "label": "Drill-down"}, {"from": "employee_home", "to": "employee-shift-detail", "label": "Drill-down"}, {"from": "employee_home", "to": "employee-shift-exchange", "label": "Tile"}, {"from": "employee_home", "to": "employee-leave", "label": "Tile"}, {"from": "employee-leave", "to": "employee-leave-request", "label": "Drill-down"}, {"from": "employee_home", "to": "employee-availability", "label": "Tile"}, {"from": "employee_home", "to": "employee-earnings", "label": "Tile"}, {"from": "employee_home", "to": "employee-payslips", "label": "Tile"}, {"from": "employee_home", "to": "employee-superannuation", "label": "Tile"}, {"from": "employee_home", "to": "employee-bank-details", "label": "Tile"}, {"from": "employee_home", "to": "employee-training", "label": "Tile"}, {"from": "employee-training", "to": "employee-training-certifications", "label": "Drill-down"}, {"from": "employee-training", "to": "employee-training-modules", "label": "Drill-down"}, {"from": "employee-training", "to": "employee-training-compliance", "label": "Drill-down"}, {"from": "employee_home", "to": "employee-expenses", "label": "Tile"}, {"from": "employee-expenses", "to": "employee-expense-add", "label": "Drill-down"}, {"from": "employee_home", "to": "employee-mileage", "label": "Tile"}, {"from": "employee_home", "to": "employee-notifications", "label": "Tile"}, {"from": "employee_home", "to": "employee-offline-sync", "label": "Tile"}, {"from": "employee_home", "to": "employee-settings", "label": "Drill-down"}, {"from": "employee-settings", "to": "employee-settings-change-password", "label": "Drill-down"}, {"from": "employee-settings", "to": "employee-settings-date-format", "label": "Drill-down"}, {"from": "employee-settings", "to": "employee-settings-theme", "label": "Drill-down"}, {"from": "employee-settings", "to": "employee-settings-feedback", "label": "Drill-down"}]};
+const SHOTS = {"employee_home": ["raw/employee_home.png"], "employee-time-clock": ["raw/employee-time-clock.png"], "employee-timesheet": ["raw/employee-timesheet.png"], "employee-clock-requests": ["raw/employee-clock-requests.png"], "employee-shift-detail": ["raw/employee-shift-detail.png"], "employee-shift-exchange": ["raw/employee-shift-exchange.png"], "employee-leave": ["raw/employee-leave.png"], "employee-leave-request": ["raw/employee-leave-request.png"], "employee-availability": ["raw/employee-availability.png"], "employee-earnings": ["raw/employee-earnings.png"], "employee-payslips": ["raw/employee-payslips.png"], "employee-superannuation": ["raw/employee-superannuation.png"], "employee-bank-details": ["raw/employee-bank-details.png"], "employee-training": ["raw/employee-training.png"], "employee-training-certifications": ["raw/employee-training-certifications.png"], "employee-training-modules": ["raw/employee-training-modules.png"], "employee-training-compliance": ["raw/employee-training-compliance.png"], "employee-expenses": ["raw/employee-expenses.png"], "employee-expense-add": ["raw/employee-expense-add.png"], "employee-mileage": ["raw/employee-mileage.png"], "employee-notifications": ["raw/employee-notifications.png"], "employee-offline-sync": ["raw/employee-offline-sync.png"], "employee-settings": ["raw/employee-settings.png"], "employee-settings-change-password": ["raw/employee-settings-change-password.png"], "employee-settings-date-format": ["raw/employee-settings-date-format.png"], "employee-settings-theme": ["raw/employee-settings-theme.png"], "employee-settings-feedback": ["raw/employee-settings-feedback.png"]};
+const FULLS = {"employee_home": "raw/full/employee_home.png", "employee-time-clock": "raw/full/employee-time-clock.png", "employee-timesheet": "raw/full/employee-timesheet.png", "employee-clock-requests": "raw/full/employee-clock-requests.png", "employee-shift-detail": "raw/full/employee-shift-detail.png", "employee-shift-exchange": "raw/full/employee-shift-exchange.png", "employee-leave": "raw/full/employee-leave.png", "employee-leave-request": "raw/full/employee-leave-request.png", "employee-availability": "raw/full/employee-availability.png", "employee-earnings": "raw/full/employee-earnings.png", "employee-payslips": "raw/full/employee-payslips.png", "employee-superannuation": "raw/full/employee-superannuation.png", "employee-bank-details": "raw/full/employee-bank-details.png", "employee-training": "raw/full/employee-training.png", "employee-training-certifications": "raw/full/employee-training-certifications.png", "employee-training-modules": "raw/full/employee-training-modules.png", "employee-training-compliance": "raw/full/employee-training-compliance.png", "employee-expenses": "raw/full/employee-expenses.png", "employee-expense-add": "raw/full/employee-expense-add.png", "employee-mileage": "raw/full/employee-mileage.png", "employee-notifications": "raw/full/employee-notifications.png", "employee-offline-sync": "raw/full/employee-offline-sync.png", "employee-settings": "raw/full/employee-settings.png", "employee-settings-change-password": "raw/full/employee-settings-change-password.png", "employee-settings-date-format": "raw/full/employee-settings-date-format.png", "employee-settings-theme": "raw/full/employee-settings-theme.png", "employee-settings-feedback": "raw/full/employee-settings-feedback.png"};
+const SCROLLS = {"employee_home": ["raw/scroll/employee_home_s2.png", "raw/scroll/employee_home_s3.png", "raw/scroll/employee_home_s4.png", "raw/scroll/employee_home_s5.png", "raw/scroll/employee_home_s6.png", "raw/scroll/employee_home_s7.png", "raw/scroll/employee_home_s8.png", "raw/scroll/employee_home_s9.png"], "employee-timesheet": ["raw/scroll/employee-timesheet_s2.png"], "employee-shift-detail": ["raw/scroll/employee-shift-detail_s2.png", "raw/scroll/employee-shift-detail_s3.png", "raw/scroll/employee-shift-detail_s4.png"], "employee-leave": ["raw/scroll/employee-leave_s2.png"], "employee-availability": ["raw/scroll/employee-availability_s2.png", "raw/scroll/employee-availability_s3.png"], "employee-earnings": ["raw/scroll/employee-earnings_s2.png", "raw/scroll/employee-earnings_s3.png"], "employee-bank-details": ["raw/scroll/employee-bank-details_s2.png", "raw/scroll/employee-bank-details_s3.png"], "employee-training-certifications": ["raw/scroll/employee-training-certifications_s2.png"], "employee-expenses": ["raw/scroll/employee-expenses_s2.png"], "employee-mileage": ["raw/scroll/employee-mileage_s2.png"], "employee-notifications": ["raw/scroll/employee-notifications_s2.png", "raw/scroll/employee-notifications_s3.png", "raw/scroll/employee-notifications_s4.png", "raw/scroll/employee-notifications_s5.png", "raw/scroll/employee-notifications_s6.png", "raw/scroll/employee-notifications_s7.png", "raw/scroll/employee-notifications_s8.png"], "employee-settings": ["raw/scroll/employee-settings_s2.png", "raw/scroll/employee-settings_s3.png"], "employee-settings-change-password": ["raw/scroll/employee-settings-change-password_s2.png"]};
+const domainTitle = Object.fromEntries(FLOW.domains.map(d => [d.id, d.title]));
+const nodeById = Object.fromEntries(FLOW.nodes.map(n => [n.id, n]));
+const childrenOf = {};
+FLOW.edges.forEach(e => { (childrenOf[e.from] = childrenOf[e.from] || []).push(e.to); });
+const domainColor = id => id === 'home' ? 'var(--home)' : `var(--d-${id})`;
+let activeDomain = 'all';
+let selectedId = null;
+
+const canvas = document.getElementById('canvas');
+const wires = document.getElementById('wires');
+const rail = document.getElementById('rail');
+const countEl = document.getElementById('count');
+const search = document.getElementById('search');
+const drawer = document.getElementById('drawer');
+const lightbox = document.getElementById('lightbox');
+const lightboxImg = document.getElementById('lightboxImg');
+const tableWrap = document.getElementById('tableWrap');
+const canvasWrap = document.getElementById('canvasWrap');
+const viewBtn = document.getElementById('viewBtn');
+const themeBtn = document.getElementById('themeBtn');
+
+function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function buildRail(){
+  const counts = {};
+  FLOW.nodes.forEach(n => { counts[n.domain] = (counts[n.domain] || 0) + 1; });
+  const mk = (id, label, n) => {
+    const b = el('button'); b.type = 'button'; b.dataset.domain = id;
+    b.setAttribute('aria-pressed', id === activeDomain ? 'true' : 'false');
+    if (id !== 'all') { const d = el('span','dot'); d.style.background = domainColor(id); b.appendChild(d); }
+    b.appendChild(el('span', '', label));
+    b.appendChild(el('span', 'n', String(n)));
+    b.addEventListener('click', () => { activeDomain = id; render(); });
+    return b;
+  };
+  rail.appendChild(mk('all', 'All screens', FLOW.nodes.length));
+  FLOW.domains.forEach(d => { if (counts[d.id]) rail.appendChild(mk(d.id, d.title, counts[d.id])); });
+}
+
+function buildCanvas(){
+  const wrap = canvasWrap;
+  // Remove previous columns (keep svg)
+  [...canvas.querySelectorAll('.col')].forEach(c => c.remove());
+  const domains = FLOW.domains.filter(d => activeDomain === 'all' || d.id === activeDomain);
+  for (const d of domains) {
+    const nodes = FLOW.nodes.filter(n => n.domain === d.id && n.kind !== 'sub');
+    const subs = FLOW.nodes.filter(n => n.domain === d.id && n.kind === 'sub');
+    const col = el('div', 'col'); col.dataset.domain = d.id;
+    const head = el('div', 'col-head' + (d.id === 'home' ? ' home' : ''));
+    head.dataset.node = 'domain-' + d.id;
+    if (d.id !== 'home') { const dot = el('span', 'dot'); dot.style.background = domainColor(d.id); head.appendChild(dot); }
+    head.appendChild(el('span', '', d.title));
+    head.appendChild(el('span', 'n', String(nodes.length + subs.length)));
+    col.appendChild(head);
+    const placed = new Set();
+    const appendSubs = (pid) => {
+      for (const s of subs.filter(s => s.parent === pid)) {
+        if (placed.has(s.id)) continue;
+        placed.add(s.id); col.appendChild(card(s, true)); appendSubs(s.id);
+      }
+    };
+    for (const n of nodes) {
+      col.appendChild(card(n));
+      if (n.kind === 'tile' || n.kind === 'base') appendSubs(n.id);
+    }
+    for (const s of subs) {
+      if (placed.has(s.id)) continue;
+      placed.add(s.id); col.appendChild(card(s, true)); appendSubs(s.id);
+    }
+    canvas.appendChild(col);
+  }
+  drawWires();
+  applyFilter();
+}
+
+function card(n, isSub){
+  const b = el('button', 'card' + (isSub ? ' sub' : ''));
+  b.type = 'button'; b.dataset.node = n.id;
+  const full = FULLS[n.id];
+  const wrap = el('span', 'thumbwrap');
+  const img = document.createElement('img'); img.className = 'thumb' + (full ? '' : ' crop'); img.alt = n.title + ' screenshot'; img.loading = 'lazy';
+  img.src = full || (SHOTS[n.id] ? SHOTS[n.id][0] : '');
+  wrap.appendChild(img);
+  if (full && n.fullSize) {
+    const steps = (SCROLLS[n.id] || []).length;
+    wrap.appendChild(el('span', 'fulltag', 'FULL-LENGTH · 1080×' + n.fullSize[1].toLocaleString('en-US') + (steps > 1 ? ' · ' + steps + ' shots' : '')));
+  }
+  b.appendChild(wrap);
+  const meta = el('div', 'meta');
+  const bar = el('span', 'bar'); bar.style.background = domainColor(n.domain); meta.appendChild(bar);
+  const txt = el('div');
+  txt.appendChild(el('h3', '', n.title));
+  if (n.subtitle) txt.appendChild(el('p', '', n.subtitle));
+  meta.appendChild(txt);
+  b.appendChild(meta);
+  b.addEventListener('click', () => select(n.id, true));
+  return b;
+}
+
+function wirePath(a, b){
+  const c = canvas.getBoundingClientRect();
+  const ra = a.getBoundingClientRect(); const rb = b.getBoundingClientRect();
+  const x1 = ra.right - c.left, y1 = ra.top - c.top + 16;
+  const x2 = rb.left - c.left, y2 = rb.top - c.top + 22;
+  if (Math.abs(x2 - x1) < 4) {
+    const x = x1; const midY = (y1 + y2) / 2;
+    return `M ${x} ${y1} C ${x + 34} ${y1}, ${x + 34} ${y2}, ${x} ${y2}`;
+  }
+  const dx = Math.max(40, Math.abs(x2 - x1) * 0.45);
+  return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+}
+
+function drawWires(){
+  const c = canvas.getBoundingClientRect();
+  wires.setAttribute('width', c.width); wires.setAttribute('height', c.height);
+  wires.innerHTML = '';
+  const edges = [];
+  // Structural: dashboard -> command desk
+  FLOW.edges.forEach(e => { if (nodeById[e.to] && nodeById[e.to].domain === 'home') edges.push({ from: e.from, to: e.to }); });
+  // Command desk -> each visible domain header
+  FLOW.domains.forEach(d => {
+    if (d.id === 'home') return;
+    if (!canvas.querySelector(`.col[data-domain="${d.id}"]`)) return;
+    const src = (FLOW.domainEntry || {})[d.id];
+    if (src) edges.push({ from: src, to: 'domain-' + d.id });
+  });
+  // Tile -> sub-screen (vertical within column)
+  FLOW.nodes.filter(n => n.kind === 'sub' && n.parent).forEach(n => edges.push({ from: n.parent, to: n.id }));
+  for (const e of edges) {
+    const a = canvas.querySelector(`[data-node="${e.from}"]`);
+    const b = canvas.querySelector(`[data-node="${e.to}"]`);
+    if (!a || !b) continue;
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', wirePath(a, b));
+    p.dataset.from = e.from; p.dataset.to = e.to;
+    wires.appendChild(p);
+  }
+  highlightWires();
+}
+
+function highlightWires(){
+  [...wires.querySelectorAll('path')].forEach(p => {
+    p.classList.remove('hot', 'dim');
+    if (!selectedId) return;
+    const n = nodeById[selectedId];
+    const related = new Set([selectedId, ...(n.parents || []), ...(childrenOf[selectedId] || [])]);
+    if (p.dataset.from === selectedId || p.dataset.to === selectedId) p.classList.add('hot');
+    else if ((FLOW.domainEntry || {})[n.domain] && p.dataset.from === FLOW.domainEntry[n.domain] && p.dataset.to === 'domain-' + n.domain) p.classList.add('hot');
+  });
+}
+
+function select(id, scrollTo){
+  selectedId = id;
+  [...canvas.querySelectorAll('.card')].forEach(c => c.classList.toggle('selected', c.dataset.node === id));
+  highlightWires();
+  const n = nodeById[id];
+  if (!n) return;
+  renderDrawer(n);
+  if (scrollTo) {
+    const cardEl = canvas.querySelector(`.card[data-node="${id}"]`);
+    if (cardEl) cardEl.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }
+}
+
+function renderDrawer(n){
+  drawer.innerHTML = '';
+  const head = el('div', 'dhead');
+  head.appendChild(el('strong', '', 'Screen details'));
+  const close = el('button', 'close', 'CLOSE ✕'); close.type = 'button';
+  close.addEventListener('click', () => { selectedId = null; drawer.classList.remove('open'); highlightWires(); [...canvas.querySelectorAll('.card')].forEach(c => c.classList.remove('selected')); });
+  head.appendChild(close);
+  drawer.appendChild(head);
+  const body = el('div', 'dbody');
+  body.appendChild(el('div', 'kicker', domainTitle[n.domain] || n.domain));
+  body.appendChild(el('h2', '', n.title));
+  if (n.subtitle) body.appendChild(el('div', 'sub', n.subtitle));
+  const fullSrc = FULLS[n.id];
+  if (fullSrc) {
+    body.appendChild(el('div', 'kicker', 'Full-length screen'));
+    const full = el('div', 'full');
+    const fb = el('button'); fb.type = 'button';
+    const fimg = document.createElement('img'); fimg.src = fullSrc; fimg.alt = n.title + ' full-length screenshot';
+    fb.appendChild(fimg);
+    fb.addEventListener('click', () => { lightboxImg.src = fullSrc; lightbox.classList.add('open'); });
+    full.appendChild(fb);
+    body.appendChild(full);
+  }
+  const shots = (SHOTS[n.id] || []).concat(SCROLLS[n.id] || []);
+  if (shots.length) {
+    body.appendChild(el('div', 'kicker', fullSrc ? 'Viewport shots (top + each scroll step)' : 'Screenshots'));
+    const strip = el('div', 'shots');
+    shots.forEach((src, i) => {
+      const b = el('button'); b.type = 'button';
+      const img = document.createElement('img'); img.src = src; img.alt = n.title + ' screenshot ' + (i + 1);
+      b.appendChild(img);
+      b.addEventListener('click', () => { lightboxImg.src = src; lightbox.classList.add('open'); });
+      strip.appendChild(b);
+    });
+    body.appendChild(strip);
+  }
+  const parents = (n.parents || []).filter(Boolean);
+  if (parents.length) {
+    body.appendChild(el('div', 'kicker', 'Opens from'));
+    const links = el('div', 'links');
+    parents.forEach(pid => {
+      const p = nodeById[pid]; if (!p) return;
+      const b = el('button'); b.type = 'button';
+      b.appendChild(el('span', 'arrow', '←'));
+      b.appendChild(el('span', '', p.title + ' · ' + (domainTitle[p.domain] || '')));
+      b.addEventListener('click', () => select(pid, true));
+      links.appendChild(b);
+    });
+    body.appendChild(links);
+  }
+  const kids = (childrenOf[n.id] || []).map(id => nodeById[id]).filter(Boolean);
+  if (kids.length) {
+    body.appendChild(el('div', 'kicker', 'Leads to (' + kids.length + ')'));
+    const links = el('div', 'links');
+    kids.forEach(k => {
+      const b = el('button'); b.type = 'button';
+      b.appendChild(el('span', '', k.title));
+      b.appendChild(el('span', 'arrow', '→'));
+      b.addEventListener('click', () => select(k.id, true));
+      links.appendChild(b);
+    });
+    body.appendChild(links);
+  }
+  drawer.appendChild(body);
+  drawer.classList.add('open');
+}
+
+function applyFilter(){
+  const q = search.value.trim().toLowerCase();
+  let visible = 0;
+  [...canvas.querySelectorAll('.col')].forEach(col => {
+    const d = col.dataset.domain;
+    col.classList.toggle('dim', activeDomain !== 'all' && d !== activeDomain);
+    [...col.querySelectorAll('.card')].forEach(c => {
+      const n = nodeById[c.dataset.node];
+      const match = !q || (n.title + ' ' + n.subtitle + ' ' + (domainTitle[n.domain] || '') + ' ' + n.id).toLowerCase().includes(q);
+      c.classList.toggle('dim', !match);
+      if (match) visible += 1;
+    });
+  });
+  countEl.textContent = visible + ' of ' + FLOW.nodes.length + ' screens';
+}
+
+function renderTable(){
+  tableWrap.innerHTML = '';
+  const table = el('table', 'list');
+  const thead = el('thead'); const hr = el('tr');
+  ['Screen', 'Domain', 'What it is', 'Opens from', 'Leads to'].forEach(h => hr.appendChild(el('th', '', h)));
+  thead.appendChild(hr); table.appendChild(thead);
+  const tbody = el('tbody');
+  for (const n of FLOW.nodes) {
+    const tr = el('tr');
+    const a = el('td'); const b = el('button', 'tool', n.title); b.type = 'button';
+    b.addEventListener('click', () => { if (tableWrap.classList.contains('open')) { viewBtn.click(); } select(n.id, true); });
+    a.appendChild(b); tr.appendChild(a);
+    tr.appendChild(el('td', '', domainTitle[n.domain] || n.domain));
+    tr.appendChild(el('td', '', n.subtitle || ''));
+    tr.appendChild(el('td', '', (n.parents || []).map(p => nodeById[p] ? nodeById[p].title : p).join(', ')));
+    tr.appendChild(el('td', '', (childrenOf[n.id] || []).map(c => nodeById[c] ? nodeById[c].title : c).join(', ')));
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  tableWrap.appendChild(table);
+}
+
+function render(){
+  rail.innerHTML = '';
+  buildRail();
+  buildCanvas();
+  renderTable();
+  applyFilter();
+}
+
+search.addEventListener('input', applyFilter);
+viewBtn.addEventListener('click', () => {
+  const open = !tableWrap.classList.contains('open');
+  tableWrap.classList.toggle('open', open);
+  canvasWrap.classList.toggle('hidden', open);
+  viewBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
+  viewBtn.textContent = open ? 'Flow view' : 'List view';
+  if (!open) requestAnimationFrame(drawWires);
+});
+themeBtn.addEventListener('click', () => {
+  const root = document.documentElement;
+  const current = root.getAttribute('data-theme');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const isDark = current ? current === 'dark' : prefersDark;
+  root.setAttribute('data-theme', isDark ? 'light' : 'dark');
+});
+lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    lightbox.classList.remove('open');
+    if (selectedId) { drawer.classList.remove('open'); selectedId = null; highlightWires(); [...canvas.querySelectorAll('.card')].forEach(c => c.classList.remove('selected')); }
+  }
+});
+window.addEventListener('resize', () => requestAnimationFrame(drawWires));
+const legend = document.getElementById('legend');
+FLOW.domains.forEach(d => {
+  const s = el('span'); const i = el('i'); i.style.background = domainColor(d.id); s.appendChild(i); s.appendChild(document.createTextNode(d.title)); legend.appendChild(s);
+});
+render();
+</script>
+</body>
+</html>

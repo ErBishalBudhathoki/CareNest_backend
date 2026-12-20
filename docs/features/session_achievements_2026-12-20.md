@@ -485,3 +485,50 @@ Scripts (re-runnable): `scripts/capture_admin_flow.py` (base/tiles),
 `scripts/build_admin_flow.py` (flow.json/mermaid/HTML),
 `scripts/stitch_push_admin_flow.js` (Stitch upload, resumable),
 `scripts/stitch_mcp.js` (generic Stitch MCP CLI).
+
+---
+
+## 7. Employee, Client and Family portal screen flows (full-length)
+
+Three more interactive flow pages, same look and full-length scroll-stitched
+screenshots as the admin map, one per non-admin user type:
+
+| Role | Page | Screens | Who it is in the QA org |
+|---|---|---|---|
+| Employee (worker) | `docs/features/user_flows/employee/index.html` | 27 | `billing.worker@mailinator.com` (added by the organisation) |
+| Client | `docs/features/user_flows/client/index.html` | 9 | `billing.ndia.client@mailinator.com` — Nia Ndia (added by the organisation) |
+| Family member | `docs/features/user_flows/family/index.html` | 6 | `billing.family@mailinator.com` — Fiona Family (invited by the client) |
+
+- **Employee** (domains: Shifts & Time, Leave & Availability, Pay & Banking, Training & Compliance, Expenses & Tools, Settings): dashboard, time clock + timesheet + requests tabs, shift detail, shift exchange, leave insights + new request form, my availability, earnings, payslips, superannuation, bank details, training hub + certifications / training modules / compliance checklists, expense management + add expense, mileage, notification settings, offline sync, settings + change password / date format / theme / feedback.
+- **Client** (domains: Appointments, Invoices, Care & Family, Messaging): client dashboard, invoices tab + invoice detail, appointments tab + appointment detail, family access + invite family member dialog, service confirmation (feedback), secure messaging.
+- **Family** (domains: Appointments, Invoices, Messaging): family dashboard (permission-scoped), invoices tab + invoice detail, appointments tab + appointment detail, secure messaging.
+
+Each role folder under `docs/features/user_flows/<role>/` holds `index.html`,
+`flow.json`, `flow.mmd`, `flow_config.json` (nodes + domains) and `raw/` with
+`full/*.png` (stitched full-length), `scroll/*_sN.png` (scroll steps) and the
+top-viewport `*.png` thumbnails. Open `index.html` from the repo folder.
+
+**QA accounts**: `scripts/seed_user_flow_qa.js` is idempotent — it ensures the
+three logins above exist in organisation VPMU72 (Firebase Auth passwords set,
+User documents with role `employee` / `client` / `family`, client + family
+linked to Nia Ndia's Client record, the FamilyMember record with all view
+permissions active, and UserOrganization membership for the client and family
+accounts so the app's org-scoped background calls pass). It prints emails only.
+
+**Capture scripts**: `scripts/user_flow.py` (login/logout helpers — uses
+`mobilecli io fill` because `adb input text` drops characters in Flutter
+fields), `capture_employee_flow.py` + `capture_employee_subs.py`,
+`capture_client_flow.py`, `capture_family_flow.py`, and
+`scripts/build_user_flow.py <role>` which renders `index.html` with the shared
+renderer in `scripts/flow_page.py` (also used by `build_admin_flow.py`).
+
+Notes:
+- The client/family dashboards only show the sections their permissions allow;
+  the family member sees no Family Access management or feedback actions.
+- Client and family sessions in the app cache the current user; switching
+  roles without restarting the app leaves the previous role's user cached
+  (e.g. the Family Access invite button is hidden for a client session that
+  was started right after an employee session). Restart the app after logging
+  out before signing in as a different role.
+- Employee settings sub-screens (change password, date format, theme, feedback)
+  are the same screens as the admin flow and reuse those captures.

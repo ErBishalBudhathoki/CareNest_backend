@@ -1,0 +1,97 @@
+{
+  "role": "family",
+  "title": "CareNest Family Portal \u2014 Screen Flow",
+  "meta": "Interactive flow diagram of every CareNest family member portal screen captured from the app: the family dashboard (permission-scoped view of the client's care), the appointments and invoices tabs, secure messaging with the assigned worker, and the appointment and invoice detail screens, with full-length scroll-stitched screenshots.",
+  "footer": "Captured from the CareNest development build on an Android emulator (logged in as a QA family member, Fiona Family, invited by the client Nia Ndia). Every card shows the full-length scroll-stitched screenshot. Screens are grouped by the dashboard area or tab that opens them.",
+  "domains": [
+    {
+      "id": "home",
+      "title": "Entry"
+    },
+    {
+      "id": "appointments",
+      "title": "Appointments"
+    },
+    {
+      "id": "invoices",
+      "title": "Invoices"
+    },
+    {
+      "id": "messaging",
+      "title": "Messaging"
+    }
+  ],
+  "colors": {
+    "home": [
+      "#ffd027",
+      "#ffd027"
+    ],
+    "appointments": [
+      "#1d4ed8",
+      "#3b6ef5"
+    ],
+    "invoices": [
+      "#0f766e",
+      "#19a394"
+    ],
+    "messaging": [
+      "#eb3a24",
+      "#ff5a45"
+    ]
+  },
+  "domainEntry": {
+    "appointments": "family_home",
+    "invoices": "family_home",
+    "messaging": "family_home"
+  },
+  "nodes": [
+    {
+      "id": "family_home",
+      "title": "Family Dashboard",
+      "subtitle": "Home tab: permission-scoped care updates \u2014 today's appointments, worker location, messaging, invoices, upcoming appointments and service history",
+      "domain": "home",
+      "kind": "base",
+      "parents": []
+    },
+    {
+      "id": "family-appointments",
+      "title": "Appointments",
+      "subtitle": "Appointments tab: upcoming and past services for the client",
+      "domain": "appointments",
+      "kind": "tile",
+      "parent": "family_home"
+    },
+    {
+      "id": "family-appointment-detail",
+      "title": "Appointment Detail",
+      "subtitle": "Appointment details: date, time, status, support worker and service",
+      "domain": "appointments",
+      "kind": "sub",
+      "parent": "family-appointments"
+    },
+    {
+      "id": "family-invoices",
+      "title": "Invoices",
+      "subtitle": "Invoices tab: search, status filters and invoice list",
+      "domain": "invoices",
+      "kind": "tile",
+      "parent": "family_home"
+    },
+    {
+      "id": "family-invoice-detail",
+      "title": "Invoice Detail",
+      "subtitle": "Invoice detail: number, status, total, subtotal and line items",
+      "domain": "invoices",
+      "kind": "sub",
+      "parent": "family-invoices"
+    },
+    {
+      "id": "family-messaging",
+      "title": "Secure Messaging",
+      "subtitle": "Open chat with the assigned worker over the encrypted channel",
+      "domain": "messaging",
+      "kind": "tile",
+      "parent": "family_home"
+    }
+  ]
+}

@@ -1,0 +1,271 @@
+{
+  "title": "CareNest Client Portal \u2014 Screen Flow",
+  "role": "client",
+  "domains": [
+    {
+      "id": "home",
+      "title": "Entry"
+    },
+    {
+      "id": "appointments",
+      "title": "Appointments"
+    },
+    {
+      "id": "invoices",
+      "title": "Invoices"
+    },
+    {
+      "id": "care",
+      "title": "Care & Family"
+    },
+    {
+      "id": "messaging",
+      "title": "Messaging"
+    }
+  ],
+  "domainEntry": {
+    "appointments": "client_home",
+    "invoices": "client_home",
+    "care": "client_home",
+    "messaging": "client_home"
+  },
+  "nodes": [
+    {
+      "id": "client_home",
+      "title": "Client Dashboard",
+      "subtitle": "Home tab: family access, today's appointments, worker location, messaging, service feedback, invoices, upcoming appointments and service history",
+      "domain": "home",
+      "kind": "base",
+      "parents": [],
+      "screens": [
+        "client_home.png"
+      ],
+      "full": "full/client_home.png",
+      "fullSize": [
+        1080,
+        9488
+      ],
+      "scrolls": [
+        "scroll/client_home_s2.png",
+        "scroll/client_home_s3.png",
+        "scroll/client_home_s4.png",
+        "scroll/client_home_s5.png",
+        "scroll/client_home_s6.png",
+        "scroll/client_home_s7.png",
+        "scroll/client_home_s8.png"
+      ]
+    },
+    {
+      "id": "client-appointments",
+      "title": "Appointments",
+      "subtitle": "Appointments tab: upcoming and past services with service history",
+      "domain": "appointments",
+      "kind": "tile",
+      "parents": [
+        "client_home"
+      ],
+      "screens": [
+        "client-appointments.png"
+      ],
+      "parent": "client_home",
+      "full": "full/client-appointments.png",
+      "fullSize": [
+        1080,
+        6468
+      ],
+      "scrolls": [
+        "scroll/client-appointments_s2.png",
+        "scroll/client-appointments_s3.png",
+        "scroll/client-appointments_s4.png",
+        "scroll/client-appointments_s5.png",
+        "scroll/client-appointments_s6.png",
+        "scroll/client-appointments_s7.png"
+      ]
+    },
+    {
+      "id": "client-appointment-detail",
+      "title": "Appointment Detail",
+      "subtitle": "Appointment details: date, time, status, support worker and service",
+      "domain": "appointments",
+      "kind": "sub",
+      "parents": [
+        "client-appointments"
+      ],
+      "screens": [
+        "client-appointment-detail.png"
+      ],
+      "parent": "client-appointments",
+      "full": "full/client-appointment-detail.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "id": "client-invoices",
+      "title": "Invoices",
+      "subtitle": "Invoices tab: search, status filters and invoice list",
+      "domain": "invoices",
+      "kind": "tile",
+      "parents": [
+        "client_home"
+      ],
+      "screens": [
+        "client-invoices.png"
+      ],
+      "parent": "client_home",
+      "full": "full/client-invoices.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "id": "client-invoice-detail",
+      "title": "Invoice Detail",
+      "subtitle": "Invoice detail: number, status, total, subtotal and line items",
+      "domain": "invoices",
+      "kind": "sub",
+      "parents": [
+        "client-invoices"
+      ],
+      "screens": [
+        "client-invoice-detail.png"
+      ],
+      "parent": "client-invoices",
+      "full": "full/client-invoice-detail.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "id": "client-family-management",
+      "title": "Family Access",
+      "subtitle": "Manage family members: access status, permission matrix and audit trail",
+      "domain": "care",
+      "kind": "tile",
+      "parents": [
+        "client_home"
+      ],
+      "screens": [
+        "client-family-management.png"
+      ],
+      "parent": "client_home",
+      "full": "full/client-family-management.png",
+      "fullSize": [
+        1080,
+        2572
+      ],
+      "scrolls": [
+        "scroll/client-family-management_s2.png"
+      ]
+    },
+    {
+      "id": "client-family-invite",
+      "title": "Invite Family Member",
+      "subtitle": "Family Access \u2192 Invite Family Member dialog: name, email, relationship, role and permissions",
+      "domain": "care",
+      "kind": "sub",
+      "parents": [
+        "client-family-management"
+      ],
+      "screens": [
+        "client-family-invite.png"
+      ],
+      "parent": "client-family-management",
+      "full": "full/client-family-invite.png",
+      "fullSize": [
+        1080,
+        3508
+      ],
+      "scrolls": [
+        "scroll/client-family-invite_s2.png",
+        "scroll/client-family-invite_s3.png"
+      ]
+    },
+    {
+      "id": "client-service-confirmation",
+      "title": "Service Confirmation",
+      "subtitle": "Submit feedback: checklist, rating and signature for a completed service",
+      "domain": "care",
+      "kind": "tile",
+      "parents": [
+        "client_home"
+      ],
+      "screens": [
+        "client-service-confirmation.png"
+      ],
+      "parent": "client_home",
+      "full": "full/client-service-confirmation.png",
+      "fullSize": [
+        1080,
+        2592
+      ],
+      "scrolls": [
+        "scroll/client-service-confirmation_s2.png"
+      ]
+    },
+    {
+      "id": "client-messaging",
+      "title": "Secure Messaging",
+      "subtitle": "Open chat with the assigned worker over the encrypted channel",
+      "domain": "messaging",
+      "kind": "tile",
+      "parents": [
+        "client_home"
+      ],
+      "screens": [
+        "client-messaging.png"
+      ],
+      "parent": "client_home",
+      "full": "full/client-messaging.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "client_home",
+      "to": "client-appointments",
+      "label": "Tile"
+    },
+    {
+      "from": "client-appointments",
+      "to": "client-appointment-detail",
+      "label": "Drill-down"
+    },
+    {
+      "from": "client_home",
+      "to": "client-invoices",
+      "label": "Tile"
+    },
+    {
+      "from": "client-invoices",
+      "to": "client-invoice-detail",
+      "label": "Drill-down"
+    },
+    {
+      "from": "client_home",
+      "to": "client-family-management",
+      "label": "Tile"
+    },
+    {
+      "from": "client-family-management",
+      "to": "client-family-invite",
+      "label": "Drill-down"
+    },
+    {
+      "from": "client_home",
+      "to": "client-service-confirmation",
+      "label": "Tile"
+    },
+    {
+      "from": "client_home",
+      "to": "client-messaging",
+      "label": "Tile"
+    }
+  ]
+}

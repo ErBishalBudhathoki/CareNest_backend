@@ -1,0 +1,130 @@
+{
+  "role": "client",
+  "title": "CareNest Client Portal \u2014 Screen Flow",
+  "meta": "Interactive flow diagram of every CareNest client portal screen captured from the app: the client dashboard with family access, today's appointments, worker location, messaging, service feedback, invoices, upcoming appointments and service history, plus the invoices and appointments tabs, family access management with the invite dialog, secure messaging, service confirmation and appointment/invoice detail screens, with full-length scroll-stitched screenshots.",
+  "footer": "Captured from the CareNest development build on an Android emulator (logged in as the QA client, Nia Ndia, added by the NSW organisation). Every card shows the full-length scroll-stitched screenshot. Screens are grouped by the dashboard area or tab that opens them.",
+  "domains": [
+    {
+      "id": "home",
+      "title": "Entry"
+    },
+    {
+      "id": "appointments",
+      "title": "Appointments"
+    },
+    {
+      "id": "invoices",
+      "title": "Invoices"
+    },
+    {
+      "id": "care",
+      "title": "Care & Family"
+    },
+    {
+      "id": "messaging",
+      "title": "Messaging"
+    }
+  ],
+  "colors": {
+    "home": [
+      "#ffd027",
+      "#ffd027"
+    ],
+    "appointments": [
+      "#1d4ed8",
+      "#3b6ef5"
+    ],
+    "invoices": [
+      "#0f766e",
+      "#19a394"
+    ],
+    "care": [
+      "#7c3aed",
+      "#9a6bff"
+    ],
+    "messaging": [
+      "#eb3a24",
+      "#ff5a45"
+    ]
+  },
+  "domainEntry": {
+    "appointments": "client_home",
+    "invoices": "client_home",
+    "care": "client_home",
+    "messaging": "client_home"
+  },
+  "nodes": [
+    {
+      "id": "client_home",
+      "title": "Client Dashboard",
+      "subtitle": "Home tab: family access, today's appointments, worker location, messaging, service feedback, invoices, upcoming appointments and service history",
+      "domain": "home",
+      "kind": "base",
+      "parents": []
+    },
+    {
+      "id": "client-appointments",
+      "title": "Appointments",
+      "subtitle": "Appointments tab: upcoming and past services with service history",
+      "domain": "appointments",
+      "kind": "tile",
+      "parent": "client_home"
+    },
+    {
+      "id": "client-appointment-detail",
+      "title": "Appointment Detail",
+      "subtitle": "Appointment details: date, time, status, support worker and service",
+      "domain": "appointments",
+      "kind": "sub",
+      "parent": "client-appointments"
+    },
+    {
+      "id": "client-invoices",
+      "title": "Invoices",
+      "subtitle": "Invoices tab: search, status filters and invoice list",
+      "domain": "invoices",
+      "kind": "tile",
+      "parent": "client_home"
+    },
+    {
+      "id": "client-invoice-detail",
+      "title": "Invoice Detail",
+      "subtitle": "Invoice detail: number, status, total, subtotal and line items",
+      "domain": "invoices",
+      "kind": "sub",
+      "parent": "client-invoices"
+    },
+    {
+      "id": "client-family-management",
+      "title": "Family Access",
+      "subtitle": "Manage family members: access status, permission matrix and audit trail",
+      "domain": "care",
+      "kind": "tile",
+      "parent": "client_home"
+    },
+    {
+      "id": "client-family-invite",
+      "title": "Invite Family Member",
+      "subtitle": "Family Access \u2192 Invite Family Member dialog: name, email, relationship, role and permissions",
+      "domain": "care",
+      "kind": "sub",
+      "parent": "client-family-management"
+    },
+    {
+      "id": "client-service-confirmation",
+      "title": "Service Confirmation",
+      "subtitle": "Submit feedback: checklist, rating and signature for a completed service",
+      "domain": "care",
+      "kind": "tile",
+      "parent": "client_home"
+    },
+    {
+      "id": "client-messaging",
+      "title": "Secure Messaging",
+      "subtitle": "Open chat with the assigned worker over the encrypted channel",
+      "domain": "messaging",
+      "kind": "tile",
+      "parent": "client_home"
+    }
+  ]
+}
