@@ -15,7 +15,8 @@ const {
   CleanupArtifactRegistryWorkflow,
   InvoiceAICronWorkflow,
   TrainingExpiryCronWorkflow,
-  HolidayBalanceAccrualCronWorkflow
+  HolidayBalanceAccrualCronWorkflow,
+  StaleTrackingCleanupCronWorkflow
 } = require('./system_cron');
 const { EmployeeOnboardingWorkflow } = require('./employeeOnboarding');
 const { authNotificationWorkflow } = require('./auth');
@@ -48,5 +49,6 @@ module.exports = {
   ShiftCancelWorkflow,
   LeaveApprovalEscalationWorkflow,
   JwtRotationCheckWorkflow,
-  NdisCatalogSyncWorkflow
+  NdisCatalogSyncWorkflow,
+  StaleTrackingCleanupCronWorkflow
 };

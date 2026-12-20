@@ -77,6 +77,11 @@ const schedules = [
     scheduleId: 'ndis-catalog-sync-schedule',
     cron: '0 4 * * *', // Daily (no-op when unchanged)
     workflow: 'NdisCatalogSyncWorkflow'
+  },
+  {
+    scheduleId: 'stale-tracking-cleanup-schedule',
+    cron: '*/10 * * * *', // Every 10 minutes
+    workflow: 'StaleTrackingCleanupCronWorkflow'
   }
 ];
 

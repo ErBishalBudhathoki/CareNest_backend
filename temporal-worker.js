@@ -27,7 +27,8 @@ const {
   cleanupArtifactRegistryActivity,
   processInvoiceAIActivity,
   processTrainingExpiryRemindersActivity,
-  processHolidayBalanceAccrualActivity
+  processHolidayBalanceAccrualActivity,
+  expireStaleTrackingSessionsActivity
 } = require('./temporal/activities/system_cron');
 const {
   generateAndSendVerificationEmail,
@@ -129,6 +130,7 @@ async function run() {
       processInvoiceAIActivity,
       processTrainingExpiryRemindersActivity,
       processHolidayBalanceAccrualActivity,
+      expireStaleTrackingSessionsActivity,
       // Employee Onboarding
       generateAndSendVerificationEmail,
       sendVerificationReminderEmail,

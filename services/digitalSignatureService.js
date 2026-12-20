@@ -1,28 +1,59 @@
 /**
  * Digital Signature Service
- * Handles service confirmations with digital signatures
+ * Persists service confirmations and signatures in MongoDB and generates
+ * closeout PDF reports.
  */
 
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const mongoose = require('mongoose');
+const DigitalSignature = require('../models/DigitalSignature');
+const ServiceConfirmation = require('../models/ServiceConfirmation');
 
 let PDFDocument = null;
 
-// In-memory storage for demo (use database in production)
-const MAX_MAP_SIZE = 500;
-const signatures = new Map();
-const serviceConfirmations = new Map();
+const toId = (value) => (value?._id ? value._id.toString() : value?.toString?.() || '');
 
-/**
- * Helper to enforce map size limit (FIFO)
- */
-function enforceMapLimit(map) {
-  if (map.size > MAX_MAP_SIZE) {
-    const firstKey = map.keys().next().value;
-    map.delete(firstKey);
-  }
-}
+const serializeSignature = (doc) => {
+  if (!doc) return null;
+  const raw = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
+  const id = toId(raw);
+  return {
+    id,
+    _id: id,
+    appointmentId: raw.appointmentId,
+    clientId: raw.clientId,
+    signatureData: raw.signatureData,
+    timestamp: raw.timestamp,
+    hash: raw.hash,
+    verified: raw.verified !== false,
+    ipAddress: raw.ipAddress || null,
+    deviceInfo: raw.deviceInfo || null,
+  };
+};
+
+const serializeConfirmation = (doc) => {
+  if (!doc) return null;
+  const raw = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
+  const id = toId(raw);
+  return {
+    id,
+    _id: id,
+    appointmentId: raw.appointmentId,
+    clientId: raw.clientId,
+    workerId: raw.workerId,
+    signatureId: raw.signatureId,
+    rating: raw.rating ?? null,
+    feedback: raw.feedback ?? null,
+    checklist: Array.isArray(raw.checklist) ? raw.checklist : [],
+    photos: Array.isArray(raw.photos) ? raw.photos : [],
+    incidents: Array.isArray(raw.incidents) ? raw.incidents : [],
+    timestamp: raw.timestamp,
+    status: raw.status || 'confirmed',
+    reportUrl: raw.reportUrl || null,
+  };
+};
 
 /**
  * Save digital signature
@@ -31,37 +62,36 @@ function enforceMapLimit(map) {
  */
 exports.saveSignature = async (params) => {
   const { appointmentId, clientId, signatureData, timestamp } = params;
-  
-  if (signatureData && signatureData.length > 500000) {
+
+  if (!signatureData) {
+    throw new Error('Signature data is required');
+  }
+  if (signatureData.length > 500000) {
     throw new Error('Signature data too large');
   }
 
-  // Create hash of signature for verification
+  const signedAt = timestamp ? new Date(timestamp) : new Date();
   const hash = crypto
     .createHash('sha256')
-    .update(signatureData + timestamp.toISOString())
+    .update(signatureData + signedAt.toISOString())
     .digest('hex');
 
-  const signature = {
-    _id: `sig-${Date.now()}`,
-    appointmentId,
-    clientId,
-    signatureData, // Base64 encoded image
-    timestamp,
+  const signature = await DigitalSignature.create({
+    appointmentId: String(appointmentId || '').trim(),
+    clientId: String(clientId || '').trim(),
+    signatureData,
+    timestamp: signedAt,
     hash,
     verified: true,
     ipAddress: params.ipAddress || null,
     deviceInfo: params.deviceInfo || null,
-  };
+  });
 
-  signatures.set(signature._id, signature);
-  enforceMapLimit(signatures);
-
-  return signature;
+  return serializeSignature(signature);
 };
 
 /**
- * Submit service confirmation
+ * Submit service confirmation (one per appointment; resubmitting replaces it)
  * @param {Object} params - Confirmation parameters
  * @returns {Object} Confirmation data
  */
@@ -79,30 +109,46 @@ exports.submitServiceConfirmation = async (params) => {
     timestamp,
   } = params;
 
-  const confirmation = {
-    _id: `conf-${Date.now()}`,
-    appointmentId,
-    clientId,
-    workerId,
-    signatureId,
-    rating, // 1-5 stars
-    feedback,
-    checklist, // Array of completed checklist items
-    photos, // Array of photo URLs
-    incidents, // Array of incident reports
-    timestamp,
-    status: 'confirmed',
-  };
+  const confirmation = await ServiceConfirmation.findOneAndUpdate(
+    { appointmentId: String(appointmentId || '').trim() },
+    {
+      $set: {
+        clientId: String(clientId || '').trim(),
+        workerId: String(workerId || '').trim(),
+        signatureId: String(signatureIdOrEmpty(signatureId)).trim(),
+        rating: typeof rating === 'number' ? rating : null,
+        feedback: feedback ?? null,
+        checklist: Array.isArray(checklist) ? checklist : [],
+        photos: Array.isArray(photos) ? photos : [],
+        incidents: Array.isArray(incidents) ? incidents : [],
+        timestamp: timestamp ? new Date(timestamp) : new Date(),
+        status: 'confirmed',
+      },
+    },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+  );
 
-  serviceConfirmations.set(appointmentId, confirmation);
-  enforceMapLimit(serviceConfirmations);
+  // Generate PDF report (best-effort; the confirmation itself is already saved)
+  let reportUrl = null;
+  try {
+    reportUrl = await generateServiceReport(serializeConfirmation(confirmation));
+    await ServiceConfirmation.updateOne(
+      { appointmentId: String(appointmentId || '').trim() },
+      { $set: { reportUrl } }
+    );
+  } catch (error) {
+    console.error('Service confirmation PDF report generation failed:', error.message);
+  }
 
-  // Generate PDF report
-  const pdfPath = await generateServiceReport(confirmation);
-  confirmation.reportUrl = pdfPath;
-
-  return confirmation;
+  const fresh = await ServiceConfirmation.findOne({
+    appointmentId: String(appointmentId || '').trim(),
+  }).lean();
+  return serializeConfirmation(fresh || { ...confirmation.toObject?.(), reportUrl });
 };
+
+function signatureIdOrEmpty(value) {
+  return value == null ? '' : value;
+}
 
 /**
  * Get service confirmation
@@ -110,16 +156,16 @@ exports.submitServiceConfirmation = async (params) => {
  * @returns {Object} Confirmation data
  */
 exports.getServiceConfirmation = async (appointmentId) => {
-  const confirmation = serviceConfirmations.get(appointmentId);
-  if (!confirmation) {
-    return null;
-  }
+  const doc = await ServiceConfirmation.findOne({
+    appointmentId: String(appointmentId || '').trim(),
+  }).lean();
+  if (!doc) return null;
 
-  // Get signature data
-  if (confirmation.signatureId) {
-    confirmation.signature = signatures.get(confirmation.signatureId);
+  const confirmation = serializeConfirmation(doc);
+  if (confirmation.signatureId && mongoose.Types.ObjectId.isValid(confirmation.signatureId)) {
+    const signatureDoc = await DigitalSignature.findById(confirmation.signatureId).lean();
+    confirmation.signature = serializeSignature(signatureDoc);
   }
-
   return confirmation;
 };
 
@@ -129,23 +175,24 @@ exports.getServiceConfirmation = async (appointmentId) => {
  * @returns {Object} Verification result
  */
 exports.verifySignature = async (signatureId) => {
-  const signature = signatures.get(signatureId);
-  if (!signature) {
+  const doc = mongoose.Types.ObjectId.isValid(signatureId)
+    ? await DigitalSignature.findById(signatureId).lean()
+    : null;
+  if (!doc) {
     return { verified: false, message: 'Signature not found' };
   }
 
-  // Verify hash
   const hash = crypto
     .createHash('sha256')
-    .update(signature.signatureData + signature.timestamp.toISOString())
+    .update(doc.signatureData + new Date(doc.timestamp).toISOString())
     .digest('hex');
 
-  const verified = hash === signature.hash;
+  const verified = hash === doc.hash;
 
   return {
     verified,
-    signatureId,
-    timestamp: signature.timestamp,
+    signatureId: toId(doc),
+    timestamp: doc.timestamp,
     message: verified ? 'Signature verified' : 'Signature verification failed',
   };
 };
@@ -168,12 +215,12 @@ exports.submitIncidentReport = async (params) => {
   } = params;
 
   const incident = {
-    _id: `inc-${Date.now()}`,
+    id: `inc-${Date.now()}`,
     appointmentId,
     reportedBy,
-    reporterType, // 'client', 'worker', 'family'
-    severity, // 'low', 'medium', 'high', 'critical'
-    category, // 'safety', 'quality', 'behavior', 'equipment', 'other'
+    reporterType,
+    severity,
+    category,
     description,
     photos: photos || [],
     timestamp,
@@ -182,7 +229,6 @@ exports.submitIncidentReport = async (params) => {
     resolvedAt: null,
   };
 
-  // In production, save to database and trigger notifications
   console.log('INCIDENT REPORTED:', incident);
 
   return incident;
@@ -194,8 +240,14 @@ exports.submitIncidentReport = async (params) => {
  * @returns {Array} Checklist items
  */
 exports.getChecklistTemplate = async (serviceType) => {
-  // Default checklist (customize based on service type)
   const templates = {
+    home_care: [
+      { id: 1, item: 'Personal care and hygiene support provided', required: true },
+      { id: 2, item: 'Medication support given as prescribed', required: true },
+      { id: 3, item: 'Meal preparation and nutrition assistance', required: false },
+      { id: 4, item: 'Mobility and transfer assistance provided', required: false },
+      { id: 5, item: 'Home environment left clean and safe', required: true },
+    ],
     personal_care: [
       { id: 1, item: 'Assisted with personal hygiene', required: true },
       { id: 2, item: 'Medication administered as prescribed', required: true },

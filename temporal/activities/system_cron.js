@@ -880,6 +880,18 @@ async function processInvoiceAIActivity() {
   }
 }
 
+/**
+ * Close realtime tracking sessions whose worker device stopped reporting.
+ * Runs every 10 minutes so a frozen "live" marker never lingers for clients.
+ */
+async function expireStaleTrackingSessionsActivity() {
+  const { expireStaleTrackingSessions } = require('../../services/realtimeTrackingService');
+  const olderThanMinutes = Number(process.env.TRACKING_STALE_MINUTES || 30);
+  const result = await expireStaleTrackingSessions({ olderThanMinutes });
+  logger.info('[Temporal Activity] Stale tracking cleanup completed', result);
+  return result;
+}
+
 module.exports = {
   processDunningActivity,
   processTrainingExpiryRemindersActivity,
@@ -889,6 +901,7 @@ module.exports = {
   processShiftRemindersActivity,
   processEmailVerificationRemindersActivity,
   cleanupArtifactRegistryActivity,
-  processInvoiceAIActivity
+  processInvoiceAIActivity,
+  expireStaleTrackingSessionsActivity
 };
 

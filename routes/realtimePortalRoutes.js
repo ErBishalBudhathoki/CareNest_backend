@@ -83,6 +83,9 @@ router.post('/messages/send', realtimePortalController.sendMessage);
 // Get messages for conversation
 router.get('/messages/:conversationId', realtimePortalController.getMessages);
 
+// Mark conversation as read for the authenticated user
+router.post('/conversations/:conversationId/read', realtimePortalController.markConversationRead);
+
 // Create conversation
 router.post('/conversations/create', realtimePortalController.createConversation);
 

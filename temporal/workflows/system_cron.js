@@ -9,7 +9,8 @@ const {
   cleanupArtifactRegistryActivity,
   processInvoiceAIActivity,
   processTrainingExpiryRemindersActivity,
-  processHolidayBalanceAccrualActivity
+  processHolidayBalanceAccrualActivity,
+  expireStaleTrackingSessionsActivity
 } = proxyActivities({
   startToCloseTimeout: '10 minutes',
   retry: {
@@ -18,6 +19,14 @@ const {
     maximumAttempts: 3,
   },
 });
+
+/**
+ * Periodic cleanup of stale live-tracking sessions.
+ */
+async function StaleTrackingCleanupCronWorkflow() {
+  const result = await expireStaleTrackingSessionsActivity();
+  return result;
+}
 
 /**
  * Daily sweep of certification expiry state and 30-day reminders.

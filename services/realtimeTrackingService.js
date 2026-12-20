@@ -361,12 +361,19 @@ const buildLiveTrackingFromSession = (session, appointmentIdOverride = null) => 
 
   const eta = Number.isFinite(distance) ? calculateETA(distance, locations) : null;
 
+  const roundedDistance = Number.isFinite(distance) ? Math.round(distance) : null;
   return {
     appointmentId: normalizedAppointmentId,
     workerId: session.workerId,
     status: session.status,
     progress: session.progress || 0,
     tracking: true,
+    // Flat fields keep the realtime-portal LiveLocation contract; the nested
+    // currentLocation/tracking shape is still used by the client portal.
+    latitude: lastLocation.latitude,
+    longitude: lastLocation.longitude,
+    accuracy: lastLocation.accuracy,
+    timestamp: lastLocation.timestamp,
     currentLocation: {
       latitude: lastLocation.latitude,
       longitude: lastLocation.longitude,
@@ -374,7 +381,7 @@ const buildLiveTrackingFromSession = (session, appointmentIdOverride = null) => 
       timestamp: lastLocation.timestamp,
     },
     clientLocation: session.clientLocation,
-    distance: Number.isFinite(distance) ? Math.round(distance) : null,
+    distance: roundedDistance,
     eta,
     insideGeofence: session.insideGeofence,
     lastUpdate: session.lastUpdate,
@@ -434,7 +441,9 @@ exports.startTrackingSession = async (params) => {
   );
 
   return {
-    sessionId: appointmentId,
+    sessionId: normalizedAppointmentId,
+    appointmentId: normalizedAppointmentId,
+    workerId: workerId.toString().trim(),
     status: 'started',
     startTime: now,
   };
@@ -695,7 +704,9 @@ exports.stopTrackingSession = async (params) => {
   const totalDistance = calculateTotalDistance(session.locations);
 
   const summary = {
+    sessionId: normalizedAppointmentId,
     appointmentId: normalizedAppointmentId,
+    status: 'completed',
     workerId: session.workerId,
     startTime: session.startTime,
     endTime: session.endTime,
@@ -796,6 +807,36 @@ exports.getLatestLiveTrackingDataForAppointments = async (appointmentIds = []) =
  * @param {Object} params - Alert parameters
  * @returns {Object} Alert data
  */
+/**
+ * Close tracking sessions whose worker device stopped reporting.
+ * A session still marked active but with no location update (or no update at
+ * all since start) for `olderThanMinutes` is closed as `stale` so clients and
+ * admins never see a frozen "live" marker. Returns the affected sessions.
+ */
+exports.expireStaleTrackingSessions = async ({ olderThanMinutes = 30, now = new Date() } = {}) => {
+  const minutes = Number.isFinite(Number(olderThanMinutes))
+    ? Math.max(1, Number(olderThanMinutes))
+    : 30;
+  const cutoff = new Date(new Date(now).getTime() - minutes * 60 * 1000);
+  const stale = await RealtimeTrackingSession.find({
+    status: 'active',
+    $or: [
+      { lastUpdate: { $lt: cutoff } },
+      { lastUpdate: null, startTime: { $lt: cutoff } },
+    ],
+  });
+
+  let expired = 0;
+  for (const session of stale) {
+    session.status = 'stale';
+    session.endTime = session.lastUpdate || session.startTime || new Date(now);
+    await session.save();
+    geofenceStates.delete(String(session.appointmentId || '').trim());
+    expired += 1;
+  }
+  return { expired, olderThanMinutes: minutes, cutoff };
+};
+
 exports.createEmergencyAlert = async (params) => {
   const { appointmentId, userId, userType, location, message, timestamp } = params;
 

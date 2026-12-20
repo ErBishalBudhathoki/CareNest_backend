@@ -226,6 +226,33 @@ exports.getMessages = async (req, res) => {
 };
 
 /**
+ * Mark a conversation as read for the authenticated user
+ * POST /api/realtime-portal/conversations/:conversationId/read
+ */
+exports.markConversationRead = async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+    if (!conversationId) {
+      return res.status(400).json({ success: false, message: 'conversationId is required' });
+    }
+
+    const result = await messagingService.markConversationRead({
+      conversationId,
+      authUser: req.user,
+    });
+
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Error marking conversation read:', error);
+    res.status(Number(error?.statusCode) || 500).json({
+      success: false,
+      message: error?.message || 'Error marking conversation read',
+      error: error.message,
+    });
+  }
+};
+
+/**
  * Create conversation
  * POST /api/realtime-portal/conversations/create
  */

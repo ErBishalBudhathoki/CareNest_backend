@@ -266,18 +266,10 @@ const assertConversationParticipant = async ({ conversation, authUser }) => {
   }
 };
 
-const provisionConversationsForUser = async ({ authUser }) => {
-  const authEmail = normalizeEmail(authUser?.email);
-  if (!authEmail) return;
-
-  const { toSafeString } = require('../utils/security');
-  const assignments = await ClientAssignment.find({
-    isActive: true,
-    $or: [{ userEmail: toSafeString(authEmail) }, { clientEmail: toSafeString(authEmail) }],
-  }).lean();
-
+const provisionConversationsForAssignments = async (assignments = []) => {
   if (!assignments.length) return;
 
+  const { toSafeString } = require('../utils/security');
   const workerEmails = uniqueTokens(assignments.map((item) => item.userEmail));
   const clientEmails = uniqueTokens(assignments.map((item) => item.clientEmail));
 
@@ -344,6 +336,46 @@ const provisionConversationsForUser = async ({ authUser }) => {
       );
     }
   }
+};
+
+const provisionConversationsForUser = async ({ authUser }) => {
+  const authEmail = normalizeEmail(authUser?.email);
+  if (!authEmail) return;
+
+  const { toSafeString } = require('../utils/security');
+  const assignments = await ClientAssignment.find({
+    isActive: true,
+    $or: [{ userEmail: toSafeString(authEmail) }, { clientEmail: toSafeString(authEmail) }],
+  }).lean();
+
+  await provisionConversationsForAssignments(assignments);
+};
+
+/**
+ * Provision one conversation per scheduled shift for a client, so admins
+ * auditing messaging (or opening the realtime portal) see threads even if the
+ * worker/client has not opened messaging yet.
+ */
+const provisionConversationsForClient = async (clientId) => {
+  const { toSafeString } = require('../utils/security');
+  const safeClientId = toSafeString(clientId);
+  if (!safeClientId) return;
+
+  const clientDoc = isObjectIdString(safeClientId)
+    ? await Client.findOne({ _id: safeClientId, isActive: true }).select({ _id: 1, clientEmail: 1 }).lean()
+    : null;
+  if (!clientDoc) return;
+
+  const clientEmail = normalizeEmail(clientDoc.clientEmail);
+  const assignments = await ClientAssignment.find({
+    isActive: true,
+    $or: [
+      { clientId: clientDoc._id },
+      ...(clientEmail ? [{ clientEmail }] : []),
+    ],
+  }).lean();
+
+  await provisionConversationsForAssignments(assignments);
 };
 
 /**
@@ -595,6 +627,9 @@ exports.getUserConversations = async (userId, options = {}) => {
   const { authUser = null, provisionFromAssignments = true } = options;
   if (provisionFromAssignments && authUser) {
     await provisionConversationsForUser({ authUser });
+    if (isAdmin(authUser) && isObjectIdString(userId)) {
+      await provisionConversationsForClient(userId);
+    }
   }
 
   const userTokens = uniqueTokens([userId, ...(authUser ? getAuthTokens(authUser) : [])]);
@@ -622,10 +657,17 @@ exports.getUserConversations = async (userId, options = {}) => {
         resolveParticipantName(row.clientId || row.clientEmail, 'client'),
       ]);
 
+      const plainConversation = toPlainConversation(row);
+      const unreadForUser = userTokens.reduce(
+        (total, token) => total + Number(plainConversation.unreadCount?.[token] || 0),
+        0
+      );
+
       return {
-        ...toPlainConversation(row),
+        ...plainConversation,
         workerName,
         clientName,
+        unreadForUser,
         canMessage: shiftWindow.isOpen,
         chatWindowStatus: shiftWindow.status,
         chatStartAt: shiftWindow.chatStartAt,
@@ -812,6 +854,57 @@ exports.assertCanSendInConversation = async (conversationId, authUser) => {
   }
 
   return toPlainConversation(conversation);
+};
+
+/**
+ * Mark every message in a conversation addressed to the caller as read and
+ * reset the caller's unread counter. Returns how many messages changed.
+ */
+exports.markConversationRead = async ({ conversationId, authUser }) => {
+  const conversationDoc = await MessageConversation.findById(conversationId);
+  if (!conversationDoc) {
+    throw createNotFoundError('Conversation not found');
+  }
+  const conversation = toPlainConversation(conversationDoc);
+  await assertConversationParticipant({ conversation, authUser });
+
+  const callerTokens = getAuthTokens(authUser);
+  const callerSet = new Set(callerTokens);
+  const conversationTokens = getConversationTokens(conversation);
+  const tokensToReset = uniqueTokens([
+    ...callerTokens,
+    ...conversationTokens.filter((token) => callerSet.has(token)),
+  ]);
+  if (!tokensToReset.length) {
+    return { conversationId, markedRead: 0, unreadForUser: 0 };
+  }
+
+  const now = new Date();
+  const result = await SecureMessage.updateMany(
+    {
+      conversationId,
+      read: { $ne: true },
+      senderId: { $nin: tokensToReset },
+    },
+    { $set: { read: true, readAt: now, readBy: tokensToReset[0] } }
+  );
+
+  const unreadCount = {
+    ...(conversation.unreadCount || {}),
+  };
+  for (const token of tokensToReset) {
+    unreadCount[token] = 0;
+  }
+  await MessageConversation.updateOne(
+    { _id: conversationId },
+    { $set: { unreadCount, updatedAt: now } }
+  );
+
+  return {
+    conversationId,
+    markedRead: Number(result.modifiedCount ?? result.nModified ?? 0),
+    unreadForUser: 0,
+  };
 };
 
 // ============================================================================
