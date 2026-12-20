@@ -431,34 +431,57 @@ Frontend commits on `main` (local, matching the existing unpushed state):
 
 ---
 
-## 6. Admin screen flow map (83 screens) + Google Stitch
+## 6. Admin screen flow map (88 screens, full-length) + Google Stitch
 
 Captured **every admin UI screen** from the dev build on the emulator (logged in
 as the QA admin, Onboard Care Co / NSW): the Admin Dashboard, the Command Desk
-launcher and **all 61 Command Desk actions**, plus **20 drill-down screens**
-(invoice detail, SIL rosters/agreements tabs, all five Real-Time Portal
-modules, Smart Scheduling draft view, service expectation client list + editor,
-availability editor, superannuation editor, schedule next week, assignment
-details, organisation edit, email settings update, requests approved tab,
-pricing overview, advanced payroll employee view).
+launcher, **all 61 Command Desk actions**, **20 drill-down screens** (invoice
+detail, SIL rosters/agreements tabs, all five Real-Time Portal modules, Smart
+Scheduling draft view, service expectation client list + editor, availability
+editor, superannuation editor, schedule next week, assignment details,
+organisation edit, email settings update, requests approved tab, pricing
+overview, advanced payroll employee view) and the **Settings area** reached from
+the dashboard (Settings, Change Password, Date Format Settings, Theme Settings,
+Submit Feedback).
+
+Every screen is captured **full-length**: the capture script scrolls the screen
+to the bottom, saves each scrolled viewport frame and stitches them into one
+tall image with the fixed chrome (app bar, bottom nav) kept once and floating
+buttons (FABs) masked from the following frame so they don't repeat mid-page.
 
 Outputs (in `backend/docs/features/admin_flow/`):
 
 | File | What it is |
 |---|---|
-| `admin_flow.html` | Interactive flow diagram: screens grouped in domain columns (Entry → Invoicing & Claims → Care & Clients → Rostering & Shifts → People & Payroll → Expenses → Intelligence & Analytics → Organisation Setup) with connector wires (Dashboard → Command Desk → domain → tile → drill-down), search, per-screen detail drawer (big screenshot, opens-from / leads-to), list view, light + dark themes. |
-| `flow.json` / `flow.mmd` | The same graph as JSON and a Mermaid flowchart for reuse elsewhere. |
-| `raw/*.png` | The 86 raw emulator screenshots (1080×2400). |
+| `admin_flow.html` | Interactive flow diagram: screens grouped in domain columns (Entry → Invoicing & Claims → Care & Clients → Rostering & Shifts → People & Payroll → Expenses → Intelligence & Analytics → Organisation Setup → Settings) with connector wires (Dashboard → Command Desk → domain → tile → drill-down; Dashboard → Settings), search, per-screen detail drawer (full-length screenshot, opens-from / leads-to, scroll-step viewport shots), list view, light + dark themes. All screenshots (card thumbnails, full-length images and scroll frames) are referenced from `raw/` next to the page, so open it from the repo folder. |
+| `flow.json` / `flow.mmd` | The same graph as JSON (with `full`, `fullSize`, `scrolls` per node) and a Mermaid flowchart for reuse elsewhere. |
+| `raw/full/*.png` | The 88 full-length scroll-stitched screenshots (1080 px wide, up to 10,760 px tall). |
+| `raw/scroll/*_sN.png` | Every scrolled viewport frame (226 files) — the individual steps that make up each full-length image. |
+| `raw/*.png` | Top-viewport shot per screen (card thumbnails). |
 | `stitch_state.json` | Resumable state for the Stitch upload. |
 
 **Google Stitch**: the map was pushed to a Stitch project **"CareNest Admin Flow — Screen Map"**
 (`projects/14234995903549242237`) through Stitch's MCP endpoint
-(`STITCH_API_URL_MCP` + `STITCH_API_KEY` in `backend/.env`): 83 screen
-instances + 12 canvas text labels laid out as the flow (Entry row, then one
-column per Command Desk domain with a drill-down column), each screen's
-screenshot replaced with the real capture. Open it at stitch.withgoogle.com.
+(`STITCH_API_URL_MCP` + `STITCH_API_KEY` in `backend/.env`): 88 screen
+instances + 13 canvas text labels laid out as the flow (Entry row, one column
+per Command Desk domain, a drill-down column beside each, a Settings column),
+each screen's screenshot replaced with its **full-length** capture and each
+canvas card sized to the screenshot's real aspect ratio. Open it at
+stitch.withgoogle.com.
+
+**AI Consent screen fix**: opening Smart Invoicing without consent shows the
+`InvoiceAIConsentView`. Its card was painted with `colorScheme.onPrimary`
+(dark ink in both themes), so in light theme the copy and the "NOT NOW" button
+were dark-on-dark and invisible. The card now uses `surface` + ink border and
+hard shadow, `onSurface` copy, a primary badge for the shield, a primary agree
+button and an outlined not-now button. Covered by
+`test/app/features/invoice/invoice_ai_consent_view_test.dart` (light + dark
+contrast assertions).
 
 Scripts (re-runnable): `scripts/capture_admin_flow.py` (base/tiles),
-`scripts/capture_admin_subs.py` (drill-downs), `scripts/build_admin_flow.py`
-(flow.json/mermaid/HTML), `scripts/stitch_push_admin_flow.js` (Stitch upload,
-resumable), `scripts/stitch_mcp.js` (generic Stitch MCP CLI).
+`scripts/capture_admin_subs.py` (drill-downs), `scripts/capture_admin_full.py`
+(full-length scroll capture + stitch: `base`, `tiles`, `settings`, `one`,
+`restitch`), `scripts/capture_admin_subs_full.py` (full-length drill-downs),
+`scripts/build_admin_flow.py` (flow.json/mermaid/HTML),
+`scripts/stitch_push_admin_flow.js` (Stitch upload, resumable),
+`scripts/stitch_mcp.js` (generic Stitch MCP CLI).

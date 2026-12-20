@@ -98,6 +98,13 @@ flowchart LR
     email_settings_update["Email Settings — Update"]
     pricing_overview["Pricing Overview"]
   end
+  subgraph settings["Settings"]
+    settings["Settings"]
+    settings_change_password["Change Password"]
+    settings_date_format["Date Format Settings"]
+    settings_theme["Theme Settings"]
+    settings_feedback["Submit Feedback"]
+  end
   admin_dashboard --> command_desk
   command_desk --> generate_invoices
   command_desk --> employee_invoice
@@ -180,3 +187,8 @@ flowchart LR
   organisation_details --> organisation_details_edit
   email_settings --> email_settings_update
   pricing_management --> pricing_overview
+  admin_dashboard --> settings
+  settings --> settings_change_password
+  settings --> settings_date_format
+  settings --> settings_theme
+  settings --> settings_feedback

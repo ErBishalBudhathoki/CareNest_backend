@@ -170,10 +170,16 @@ async function ensureScreens(state, nodes) {
 }
 
 async function ensureScreenshots(state, nodes) {
+  state.fullPushed = state.fullPushed || {};
   for (const node of nodes) {
     const screenName = state.screens[node.id];
-    if (!screenName || state.pushed[node.id]) continue;
-    const file = node.screens && node.screens[0];
+    if (!screenName) continue;
+    // Prefer the scroll-stitched full-length capture; fall back to the viewport shot.
+    const fullFile = node.full || null;
+    const viewportFile = node.screens && node.screens[0];
+    const file = fullFile || viewportFile;
+    if (fullFile && state.fullPushed[node.id]) continue;
+    if (!fullFile && state.pushed[node.id]) continue;
     const pngPath = path.join(RAW_DIR, file);
     if (!file || !fs.existsSync(pngPath)) {
       console.error(`!! missing screenshot for ${node.id} (${file})`);
@@ -188,8 +194,9 @@ async function ensureScreenshots(state, nodes) {
           180000
         );
         state.pushed[node.id] = true;
+        if (fullFile) state.fullPushed[node.id] = true;
         saveState(state);
-        console.log(`pushed screenshot ${node.id}`);
+        console.log(`pushed ${fullFile ? 'full-length ' : ''}screenshot ${node.id}`);
         break;
       } catch (e) {
         console.error(`  update_screen failed for ${node.id} (attempt ${attempt + 1}): ${e.message.slice(0, 160)}`);
@@ -205,6 +212,29 @@ async function applyLayout(state, flow) {
   const GAP_Y = 110;
   const COL_GAP = 420;
   const instances = [];
+  // Canvas height matches the screenshot aspect so full-length captures are not squashed.
+  const heightOf = (node) =>
+    node.fullSize && node.fullSize[0] > 0
+      ? Math.round((W * node.fullSize[1]) / node.fullSize[0])
+      : H;
+  const stack = (nodes, x, startY) => {
+    let y = startY;
+    for (const node of nodes) {
+      const h = heightOf(node);
+      instances.push({
+        id: `si-${node.id}`,
+        sourceScreen: state.screens[node.id],
+        label: node.title,
+        x,
+        y,
+        width: W,
+        height: h,
+        type: 'SCREEN_INSTANCE',
+      });
+      y += h + GAP_Y;
+    }
+    return y;
+  };
 
   const byDomain = new Map();
   for (const node of flow.nodes) {
@@ -217,6 +247,7 @@ async function applyLayout(state, flow) {
   // Entry row: admin dashboard -> command desk
   const entry = flow.nodes.filter((n) => n.domain === 'home' && state.screens[n.id]);
   entry.forEach((node, idx) => {
+    const h = heightOf(node);
     instances.push({
       id: `si-${node.id}`,
       sourceScreen: state.screens[node.id],
@@ -224,7 +255,7 @@ async function applyLayout(state, flow) {
       x: idx * COL_GAP,
       y: 90,
       width: W,
-      height: H,
+      height: h,
       type: 'SCREEN_INSTANCE',
     });
   });
@@ -237,52 +268,38 @@ async function applyLayout(state, flow) {
     );
     if (tiles.length === 0 && subs.length === 0) continue;
     const x = COL_GAP * (2 + col);
+    const heading =
+      domain.id === 'settings'
+        ? `${domain.title.toUpperCase()}  ·  Dashboard gear icon → Settings`
+        : `${domain.title.toUpperCase()}  ·  Command Desk → tile`;
     instances.push({
       id: `ti-${domain.id}`,
       type: 'TEXT_INSTANCE',
-      textContent: `${domain.title.toUpperCase()}  ·  Command Desk → tile`,
-      label: `${domain.title} — Command Desk → tile`,
+      textContent: heading,
+      label: `${domain.title} — ${domain.id === 'settings' ? 'Dashboard → Settings' : 'Command Desk → tile'}`,
       x,
       y: 0,
       width: 760,
       height: 70,
     });
-    tiles.forEach((node, idx) => {
-      instances.push({
-        id: `si-${node.id}`,
-        sourceScreen: state.screens[node.id],
-        label: node.title,
-        x,
-        y: 90 + idx * (H + GAP_Y),
-        width: W,
-        height: H,
-        type: 'SCREEN_INSTANCE',
-      });
-    });
+    stack(tiles, x, 90);
     if (subs.length > 0) {
-      const sx = x + W + 40;
-      instances.push({
-        id: `ti-${domain.id}-subs`,
-        type: 'TEXT_INSTANCE',
-        textContent: 'DRILL-DOWN SCREENS',
-        label: 'Drill-down screens',
-        x: sx,
-        y: 0,
-        width: 360,
-        height: 70,
-      });
-      subs.forEach((node, idx) => {
+      if (tiles.length === 0) {
+        stack(subs, x, 90);
+      } else {
+        const sx = x + W + 40;
         instances.push({
-          id: `si-${node.id}`,
-          sourceScreen: state.screens[node.id],
-          label: node.title,
+          id: `ti-${domain.id}-subs`,
+          type: 'TEXT_INSTANCE',
+          textContent: 'DRILL-DOWN SCREENS',
+          label: 'Drill-down screens',
           x: sx,
-          y: 90 + idx * (H + GAP_Y),
-          width: W,
-          height: H,
-          type: 'SCREEN_INSTANCE',
+          y: 0,
+          width: 360,
+          height: 70,
         });
-      });
+        stack(subs, sx, 90);
+      }
     }
     col += 1;
   }

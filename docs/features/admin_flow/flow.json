@@ -33,6 +33,10 @@
     {
       "id": "organisationSetup",
       "title": "Organisation Setup"
+    },
+    {
+      "id": "settings",
+      "title": "Settings"
     }
   ],
   "nodes": [
@@ -43,10 +47,18 @@
       "domain": "home",
       "kind": "base",
       "screens": [
-        "admin_dashboard.png",
-        "admin_dashboard_2.png"
+        "admin_dashboard.png"
       ],
-      "parents": []
+      "parents": [],
+      "full": "full/admin_dashboard.png",
+      "fullSize": [
+        1080,
+        4532
+      ],
+      "scrolls": [
+        "scroll/admin_dashboard_s2.png",
+        "scroll/admin_dashboard_s3.png"
+      ]
     },
     {
       "id": "command_desk",
@@ -55,12 +67,19 @@
       "domain": "home",
       "kind": "base",
       "screens": [
-        "command_desk.png",
-        "command_desk_2.png",
-        "command_desk_3.png"
+        "command_desk.png"
       ],
       "parents": [
         "admin_dashboard"
+      ],
+      "full": "full/command_desk.png",
+      "fullSize": [
+        1080,
+        4532
+      ],
+      "scrolls": [
+        "scroll/command_desk_s2.png",
+        "scroll/command_desk_s3.png"
       ]
     },
     {
@@ -74,6 +93,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/generate-invoices.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -87,6 +111,15 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/employee-invoice.png",
+      "fullSize": [
+        1080,
+        4316
+      ],
+      "scrolls": [
+        "scroll/employee-invoice_s2.png",
+        "scroll/employee-invoice_s3.png"
       ]
     },
     {
@@ -100,6 +133,16 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/auto-invoices.png",
+      "fullSize": [
+        1080,
+        5352
+      ],
+      "scrolls": [
+        "scroll/auto-invoices_s2.png",
+        "scroll/auto-invoices_s3.png",
+        "scroll/auto-invoices_s4.png"
       ]
     },
     {
@@ -113,6 +156,18 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/enhanced-invoice.png",
+      "fullSize": [
+        1080,
+        7788
+      ],
+      "scrolls": [
+        "scroll/enhanced-invoice_s2.png",
+        "scroll/enhanced-invoice_s3.png",
+        "scroll/enhanced-invoice_s4.png",
+        "scroll/enhanced-invoice_s5.png",
+        "scroll/enhanced-invoice_s6.png"
       ]
     },
     {
@@ -126,6 +181,16 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/invoice-list.png",
+      "fullSize": [
+        1080,
+        3668
+      ],
+      "scrolls": [
+        "scroll/invoice-list_s2.png",
+        "scroll/invoice-list_s3.png",
+        "scroll/invoice-list_s4.png"
       ]
     },
     {
@@ -139,6 +204,14 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/client-invoice-run.png",
+      "fullSize": [
+        1080,
+        2456
+      ],
+      "scrolls": [
+        "scroll/client-invoice-run_s2.png"
       ]
     },
     {
@@ -152,6 +225,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/smart-invoicing.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -165,6 +243,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/ndis-claiming.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -178,6 +261,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/price-change-consents.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -191,6 +279,17 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/client-list.png",
+      "fullSize": [
+        1080,
+        7024
+      ],
+      "scrolls": [
+        "scroll/client-list_s2.png",
+        "scroll/client-list_s3.png",
+        "scroll/client-list_s4.png",
+        "scroll/client-list_s5.png"
       ]
     },
     {
@@ -204,6 +303,15 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/add-client.png",
+      "fullSize": [
+        1080,
+        4324
+      ],
+      "scrolls": [
+        "scroll/add-client_s2.png",
+        "scroll/add-client_s3.png"
       ]
     },
     {
@@ -217,6 +325,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/sil-management.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -230,6 +343,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/client-feedback.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -243,6 +361,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/service-expectations.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -256,6 +379,17 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/realtime-portal.png",
+      "fullSize": [
+        1080,
+        6484
+      ],
+      "scrolls": [
+        "scroll/realtime-portal_s2.png",
+        "scroll/realtime-portal_s3.png",
+        "scroll/realtime-portal_s4.png",
+        "scroll/realtime-portal_s5.png"
       ]
     },
     {
@@ -269,6 +403,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/client-pricing-review.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -282,6 +421,22 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/schedule.png",
+      "fullSize": [
+        1080,
+        10760
+      ],
+      "scrolls": [
+        "scroll/schedule_s2.png",
+        "scroll/schedule_s3.png",
+        "scroll/schedule_s4.png",
+        "scroll/schedule_s5.png",
+        "scroll/schedule_s6.png",
+        "scroll/schedule_s7.png",
+        "scroll/schedule_s8.png",
+        "scroll/schedule_s9.png",
+        "scroll/schedule_s10.png"
       ]
     },
     {
@@ -295,6 +450,14 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/smart-scheduling.png",
+      "fullSize": [
+        1080,
+        2880
+      ],
+      "scrolls": [
+        "scroll/smart-scheduling_s2.png"
       ]
     },
     {
@@ -308,6 +471,16 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/view-assignments.png",
+      "fullSize": [
+        1080,
+        4616
+      ],
+      "scrolls": [
+        "scroll/view-assignments_s2.png",
+        "scroll/view-assignments_s3.png",
+        "scroll/view-assignments_s4.png"
       ]
     },
     {
@@ -321,6 +494,14 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/assign-clients.png",
+      "fullSize": [
+        1080,
+        2860
+      ],
+      "scrolls": [
+        "scroll/assign-clients_s2.png"
       ]
     },
     {
@@ -334,6 +515,14 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/holidays.png",
+      "fullSize": [
+        1080,
+        2480
+      ],
+      "scrolls": [
+        "scroll/holidays_s2.png"
       ]
     },
     {
@@ -347,6 +536,15 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/employee-tracking.png",
+      "fullSize": [
+        1080,
+        4568
+      ],
+      "scrolls": [
+        "scroll/employee-tracking_s2.png",
+        "scroll/employee-tracking_s3.png"
       ]
     },
     {
@@ -360,6 +558,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/staff-onboarding.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -373,6 +576,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/certification-audit.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -386,6 +594,14 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/certification-requirements.png",
+      "fullSize": [
+        1080,
+        2808
+      ],
+      "scrolls": [
+        "scroll/certification-requirements_s2.png"
       ]
     },
     {
@@ -399,6 +615,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/training-management.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -412,6 +633,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/compliance-management.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -425,6 +651,15 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/compliance-automation.png",
+      "fullSize": [
+        1080,
+        4136
+      ],
+      "scrolls": [
+        "scroll/compliance-automation_s2.png",
+        "scroll/compliance-automation_s3.png"
       ]
     },
     {
@@ -438,6 +673,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/requests-dashboard.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -451,6 +691,17 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/advanced-payroll.png",
+      "fullSize": [
+        1080,
+        6720
+      ],
+      "scrolls": [
+        "scroll/advanced-payroll_s2.png",
+        "scroll/advanced-payroll_s3.png",
+        "scroll/advanced-payroll_s4.png",
+        "scroll/advanced-payroll_s5.png"
       ]
     },
     {
@@ -464,6 +715,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/payroll-adjustments.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -477,6 +733,16 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/payroll-export.png",
+      "fullSize": [
+        1080,
+        5168
+      ],
+      "scrolls": [
+        "scroll/payroll-export_s2.png",
+        "scroll/payroll-export_s3.png",
+        "scroll/payroll-export_s4.png"
       ]
     },
     {
@@ -490,6 +756,15 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/payslips.png",
+      "fullSize": [
+        1080,
+        3852
+      ],
+      "scrolls": [
+        "scroll/payslips_s2.png",
+        "scroll/payslips_s3.png"
       ]
     },
     {
@@ -503,6 +778,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/employee-availability.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -516,6 +796,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/superannuation-admin.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -529,6 +814,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/employee-pay-rates.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -542,6 +832,14 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/earnings.png",
+      "fullSize": [
+        1080,
+        3060
+      ],
+      "scrolls": [
+        "scroll/earnings_s2.png"
       ]
     },
     {
@@ -555,6 +853,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/mileage.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -568,6 +871,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/team-dashboard.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -581,6 +889,14 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/expense-management.png",
+      "fullSize": [
+        1080,
+        2588
+      ],
+      "scrolls": [
+        "scroll/expense-management_s2.png"
       ]
     },
     {
@@ -594,6 +910,15 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/smart-expenses.png",
+      "fullSize": [
+        1080,
+        4600
+      ],
+      "scrolls": [
+        "scroll/smart-expenses_s2.png",
+        "scroll/smart-expenses_s3.png"
       ]
     },
     {
@@ -607,6 +932,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/scan-invoice.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -620,6 +950,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/predictive-analytics.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -633,6 +968,15 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/workforce-analytics.png",
+      "fullSize": [
+        1080,
+        3820
+      ],
+      "scrolls": [
+        "scroll/workforce-analytics_s2.png",
+        "scroll/workforce-analytics_s3.png"
       ]
     },
     {
@@ -646,6 +990,18 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/workforce-optimization.png",
+      "fullSize": [
+        1080,
+        7512
+      ],
+      "scrolls": [
+        "scroll/workforce-optimization_s2.png",
+        "scroll/workforce-optimization_s3.png",
+        "scroll/workforce-optimization_s4.png",
+        "scroll/workforce-optimization_s5.png",
+        "scroll/workforce-optimization_s6.png"
       ]
     },
     {
@@ -659,6 +1015,19 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/care-intelligence.png",
+      "fullSize": [
+        1080,
+        8020
+      ],
+      "scrolls": [
+        "scroll/care-intelligence_s2.png",
+        "scroll/care-intelligence_s3.png",
+        "scroll/care-intelligence_s4.png",
+        "scroll/care-intelligence_s5.png",
+        "scroll/care-intelligence_s6.png",
+        "scroll/care-intelligence_s7.png"
       ]
     },
     {
@@ -672,6 +1041,18 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/financial-intelligence.png",
+      "fullSize": [
+        1080,
+        7656
+      ],
+      "scrolls": [
+        "scroll/financial-intelligence_s2.png",
+        "scroll/financial-intelligence_s3.png",
+        "scroll/financial-intelligence_s4.png",
+        "scroll/financial-intelligence_s5.png",
+        "scroll/financial-intelligence_s6.png"
       ]
     },
     {
@@ -685,6 +1066,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/bulk-actions.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -698,6 +1084,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/communication-hub.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -711,6 +1102,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/voice-assistant.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -724,6 +1120,18 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/organisation-details.png",
+      "fullSize": [
+        1080,
+        7344
+      ],
+      "scrolls": [
+        "scroll/organisation-details_s2.png",
+        "scroll/organisation-details_s3.png",
+        "scroll/organisation-details_s4.png",
+        "scroll/organisation-details_s5.png",
+        "scroll/organisation-details_s6.png"
       ]
     },
     {
@@ -737,6 +1145,15 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/bank-details.png",
+      "fullSize": [
+        1080,
+        4132
+      ],
+      "scrolls": [
+        "scroll/bank-details_s2.png",
+        "scroll/bank-details_s3.png"
       ]
     },
     {
@@ -750,6 +1167,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/email-settings.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -763,6 +1185,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/payment-settings.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -776,6 +1203,17 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/pricing-management.png",
+      "fullSize": [
+        1080,
+        5292
+      ],
+      "scrolls": [
+        "scroll/pricing-management_s2.png",
+        "scroll/pricing-management_s3.png",
+        "scroll/pricing-management_s4.png",
+        "scroll/pricing-management_s5.png"
       ]
     },
     {
@@ -789,6 +1227,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/businesses.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -802,6 +1245,14 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/add-business.png",
+      "fullSize": [
+        1080,
+        3700
+      ],
+      "scrolls": [
+        "scroll/add-business_s2.png"
       ]
     },
     {
@@ -815,6 +1266,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/note-templates.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -828,6 +1284,11 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/offline-sync.png",
+      "fullSize": [
+        1080,
+        2400
       ]
     },
     {
@@ -841,6 +1302,19 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/notification-settings.png",
+      "fullSize": [
+        1080,
+        7664
+      ],
+      "scrolls": [
+        "scroll/notification-settings_s2.png",
+        "scroll/notification-settings_s3.png",
+        "scroll/notification-settings_s4.png",
+        "scroll/notification-settings_s5.png",
+        "scroll/notification-settings_s6.png",
+        "scroll/notification-settings_s7.png"
       ]
     },
     {
@@ -854,6 +1328,16 @@
       ],
       "parents": [
         "command_desk"
+      ],
+      "full": "full/api-usage.png",
+      "fullSize": [
+        1080,
+        5824
+      ],
+      "scrolls": [
+        "scroll/api-usage_s2.png",
+        "scroll/api-usage_s3.png",
+        "scroll/api-usage_s4.png"
       ]
     },
     {
@@ -868,7 +1352,16 @@
       "parents": [
         "invoice-list"
       ],
-      "parent": "invoice-list"
+      "parent": "invoice-list",
+      "full": "full/invoice-detail.png",
+      "fullSize": [
+        1080,
+        4564
+      ],
+      "scrolls": [
+        "scroll/invoice-detail_s2.png",
+        "scroll/invoice-detail_s3.png"
+      ]
     },
     {
       "id": "sil-rosters",
@@ -882,7 +1375,12 @@
       "parents": [
         "sil-management"
       ],
-      "parent": "sil-management"
+      "parent": "sil-management",
+      "full": "full/sil-rosters.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
     },
     {
       "id": "sil-agreements",
@@ -896,7 +1394,12 @@
       "parents": [
         "sil-management"
       ],
-      "parent": "sil-management"
+      "parent": "sil-management",
+      "full": "full/sil-agreements.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
     },
     {
       "id": "service-expectations-client",
@@ -910,7 +1413,12 @@
       "parents": [
         "service-expectations"
       ],
-      "parent": "service-expectations"
+      "parent": "service-expectations",
+      "full": "full/service-expectations-client.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
     },
     {
       "id": "service-expectations-editor",
@@ -924,7 +1432,12 @@
       "parents": [
         "service-expectations"
       ],
-      "parent": "service-expectations"
+      "parent": "service-expectations",
+      "full": "full/service-expectations-editor.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
     },
     {
       "id": "realtime-live-insights",
@@ -938,7 +1451,12 @@
       "parents": [
         "realtime-portal"
       ],
-      "parent": "realtime-portal"
+      "parent": "realtime-portal",
+      "full": "full/realtime-live-insights.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
     },
     {
       "id": "realtime-appointment-timeline",
@@ -952,7 +1470,17 @@
       "parents": [
         "realtime-portal"
       ],
-      "parent": "realtime-portal"
+      "parent": "realtime-portal",
+      "full": "full/realtime-appointment-timeline.png",
+      "fullSize": [
+        1080,
+        5720
+      ],
+      "scrolls": [
+        "scroll/realtime-appointment-timeline_s2.png",
+        "scroll/realtime-appointment-timeline_s3.png",
+        "scroll/realtime-appointment-timeline_s4.png"
+      ]
     },
     {
       "id": "realtime-messaging-audit",
@@ -966,7 +1494,16 @@
       "parents": [
         "realtime-portal"
       ],
-      "parent": "realtime-portal"
+      "parent": "realtime-portal",
+      "full": "full/realtime-messaging-audit.png",
+      "fullSize": [
+        1080,
+        4280
+      ],
+      "scrolls": [
+        "scroll/realtime-messaging-audit_s2.png",
+        "scroll/realtime-messaging-audit_s3.png"
+      ]
     },
     {
       "id": "realtime-service-confirmation",
@@ -980,7 +1517,18 @@
       "parents": [
         "realtime-portal"
       ],
-      "parent": "realtime-portal"
+      "parent": "realtime-portal",
+      "full": "full/realtime-service-confirmation.png",
+      "fullSize": [
+        1080,
+        7132
+      ],
+      "scrolls": [
+        "scroll/realtime-service-confirmation_s2.png",
+        "scroll/realtime-service-confirmation_s3.png",
+        "scroll/realtime-service-confirmation_s4.png",
+        "scroll/realtime-service-confirmation_s5.png"
+      ]
     },
     {
       "id": "realtime-family-access",
@@ -994,7 +1542,12 @@
       "parents": [
         "realtime-portal"
       ],
-      "parent": "realtime-portal"
+      "parent": "realtime-portal",
+      "full": "full/realtime-family-access.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
     },
     {
       "id": "smart-scheduling-draft",
@@ -1008,7 +1561,21 @@
       "parents": [
         "smart-scheduling"
       ],
-      "parent": "smart-scheduling"
+      "parent": "smart-scheduling",
+      "full": "full/smart-scheduling-draft.png",
+      "fullSize": [
+        1080,
+        8452
+      ],
+      "scrolls": [
+        "scroll/smart-scheduling-draft_s2.png",
+        "scroll/smart-scheduling-draft_s3.png",
+        "scroll/smart-scheduling-draft_s4.png",
+        "scroll/smart-scheduling-draft_s5.png",
+        "scroll/smart-scheduling-draft_s6.png",
+        "scroll/smart-scheduling-draft_s7.png",
+        "scroll/smart-scheduling-draft_s8.png"
+      ]
     },
     {
       "id": "schedule-next-week",
@@ -1022,7 +1589,20 @@
       "parents": [
         "schedule"
       ],
-      "parent": "schedule"
+      "parent": "schedule",
+      "full": "full/schedule-next-week.png",
+      "fullSize": [
+        1080,
+        9176
+      ],
+      "scrolls": [
+        "scroll/schedule-next-week_s2.png",
+        "scroll/schedule-next-week_s3.png",
+        "scroll/schedule-next-week_s4.png",
+        "scroll/schedule-next-week_s5.png",
+        "scroll/schedule-next-week_s6.png",
+        "scroll/schedule-next-week_s7.png"
+      ]
     },
     {
       "id": "view-assignments-details",
@@ -1036,7 +1616,18 @@
       "parents": [
         "view-assignments"
       ],
-      "parent": "view-assignments"
+      "parent": "view-assignments",
+      "full": "full/view-assignments-details.png",
+      "fullSize": [
+        1080,
+        4616
+      ],
+      "scrolls": [
+        "scroll/view-assignments-details_s2.png",
+        "scroll/view-assignments-details_s3.png",
+        "scroll/view-assignments-details_s4.png",
+        "scroll/view-assignments-details_s5.png"
+      ]
     },
     {
       "id": "employee-availability-editor",
@@ -1050,7 +1641,16 @@
       "parents": [
         "employee-availability"
       ],
-      "parent": "employee-availability"
+      "parent": "employee-availability",
+      "full": "full/employee-availability-editor.png",
+      "fullSize": [
+        1080,
+        4404
+      ],
+      "scrolls": [
+        "scroll/employee-availability-editor_s2.png",
+        "scroll/employee-availability-editor_s3.png"
+      ]
     },
     {
       "id": "superannuation-editor",
@@ -1064,7 +1664,12 @@
       "parents": [
         "superannuation-admin"
       ],
-      "parent": "superannuation-admin"
+      "parent": "superannuation-admin",
+      "full": "full/superannuation-editor.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
     },
     {
       "id": "requests-approved",
@@ -1078,7 +1683,12 @@
       "parents": [
         "requests-dashboard"
       ],
-      "parent": "requests-dashboard"
+      "parent": "requests-dashboard",
+      "full": "full/requests-approved.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
     },
     {
       "id": "advanced-payroll-employee",
@@ -1092,7 +1702,12 @@
       "parents": [
         "advanced-payroll"
       ],
-      "parent": "advanced-payroll"
+      "parent": "advanced-payroll",
+      "full": "full/advanced-payroll-employee.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
     },
     {
       "id": "organisation-details-edit",
@@ -1106,7 +1721,18 @@
       "parents": [
         "organisation-details"
       ],
-      "parent": "organisation-details"
+      "parent": "organisation-details",
+      "full": "full/organisation-details-edit.png",
+      "fullSize": [
+        1080,
+        6224
+      ],
+      "scrolls": [
+        "scroll/organisation-details-edit_s2.png",
+        "scroll/organisation-details-edit_s3.png",
+        "scroll/organisation-details-edit_s4.png",
+        "scroll/organisation-details-edit_s5.png"
+      ]
     },
     {
       "id": "email-settings-update",
@@ -1120,7 +1746,12 @@
       "parents": [
         "email-settings"
       ],
-      "parent": "email-settings"
+      "parent": "email-settings",
+      "full": "full/email-settings-update.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
     },
     {
       "id": "pricing-overview",
@@ -1134,7 +1765,115 @@
       "parents": [
         "pricing-management"
       ],
-      "parent": "pricing-management"
+      "parent": "pricing-management",
+      "full": "full/pricing-overview.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "id": "settings",
+      "title": "Settings",
+      "subtitle": "Account, organisation, app preferences, owner tools and danger zone \u2014 opened from the Admin Dashboard gear icon or the Settings tab",
+      "domain": "settings",
+      "kind": "sub",
+      "screens": [
+        "settings.png"
+      ],
+      "parents": [
+        "admin_dashboard"
+      ],
+      "parent": "admin_dashboard",
+      "full": "full/settings.png",
+      "fullSize": [
+        1080,
+        5472
+      ],
+      "scrolls": [
+        "scroll/settings_s2.png",
+        "scroll/settings_s3.png",
+        "scroll/settings_s4.png"
+      ]
+    },
+    {
+      "id": "settings-change-password",
+      "title": "Change Password",
+      "subtitle": "Settings \u2192 Change Password: update the account password",
+      "domain": "settings",
+      "kind": "sub",
+      "screens": [
+        "settings-change-password.png"
+      ],
+      "parents": [
+        "settings"
+      ],
+      "parent": "settings",
+      "full": "full/settings-change-password.png",
+      "fullSize": [
+        1080,
+        2632
+      ],
+      "scrolls": [
+        "scroll/settings-change-password_s2.png"
+      ]
+    },
+    {
+      "id": "settings-date-format",
+      "title": "Date Format Settings",
+      "subtitle": "Settings \u2192 Date Format: choose how dates are displayed across the app",
+      "domain": "settings",
+      "kind": "sub",
+      "screens": [
+        "settings-date-format.png"
+      ],
+      "parents": [
+        "settings"
+      ],
+      "parent": "settings",
+      "full": "full/settings-date-format.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "id": "settings-theme",
+      "title": "Theme Settings",
+      "subtitle": "Settings \u2192 Theme: light / dark / system appearance",
+      "domain": "settings",
+      "kind": "sub",
+      "screens": [
+        "settings-theme.png"
+      ],
+      "parents": [
+        "settings"
+      ],
+      "parent": "settings",
+      "full": "full/settings-theme.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "id": "settings-feedback",
+      "title": "Submit Feedback",
+      "subtitle": "Settings \u2192 Feedback: report issues or suggestions to the CareNest team",
+      "domain": "settings",
+      "kind": "sub",
+      "screens": [
+        "settings-feedback.png"
+      ],
+      "parents": [
+        "settings"
+      ],
+      "parent": "settings",
+      "full": "full/settings-feedback.png",
+      "fullSize": [
+        1080,
+        2400
+      ]
     }
   ],
   "edges": [
@@ -1546,6 +2285,31 @@
     {
       "from": "pricing-management",
       "to": "pricing-overview",
+      "label": "Drill-down"
+    },
+    {
+      "from": "admin_dashboard",
+      "to": "settings",
+      "label": "Drill-down"
+    },
+    {
+      "from": "settings",
+      "to": "settings-change-password",
+      "label": "Drill-down"
+    },
+    {
+      "from": "settings",
+      "to": "settings-date-format",
+      "label": "Drill-down"
+    },
+    {
+      "from": "settings",
+      "to": "settings-theme",
+      "label": "Drill-down"
+    },
+    {
+      "from": "settings",
+      "to": "settings-feedback",
       "label": "Drill-down"
     }
   ]

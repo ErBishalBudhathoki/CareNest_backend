@@ -19,6 +19,7 @@ DOMAINS = [
     ("expenses", "Expenses"),
     ("intelligenceAnalytics", "Intelligence & Analytics"),
     ("organisationSetup", "Organisation Setup"),
+    ("settings", "Settings"),
 ]
 
 TILES = [
@@ -99,6 +100,50 @@ def exists(name):
     return os.path.exists(os.path.join(RAW, name))
 
 
+def full_path(node_id):
+    p = os.path.join(RAW, "full", node_id + ".png")
+    return p if os.path.exists(p) else None
+
+
+def scroll_files(node_id):
+    d = os.path.join(RAW, "scroll")
+    if not os.path.isdir(d):
+        return []
+    names = sorted(
+        n for n in os.listdir(d)
+        if n.startswith(node_id + "_s") and n.endswith(".png") and not n.endswith("_s1.png")
+    )
+    def num(n):
+        try:
+            return int(n.rsplit("_s", 1)[1].split(".")[0])
+        except Exception:
+            return 0
+    return ["scroll/" + n for n in sorted(names, key=num)]
+
+
+def png_size(path):
+    with open(path, "rb") as f:
+        head = f.read(24)
+    if head[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    w = int.from_bytes(head[16:20], "big")
+    h = int.from_bytes(head[20:24], "big")
+    return [w, h]
+
+
+def full_b64(path, width=480, quality=58):
+    with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as tmp:
+        out = tmp.name
+    subprocess.run(
+        ["sips", "--resampleWidth", str(width), "-s", "format", "jpeg",
+         "-s", "formatOptions", str(quality), path, "--out", out],
+        capture_output=True,
+    )
+    data = open(out, "rb").read()
+    os.unlink(out)
+    return "data:image/jpeg;base64," + base64.b64encode(data).decode()
+
+
 def build_nodes():
     nodes = []
     nodes.append(
@@ -108,7 +153,7 @@ def build_nodes():
             "subtitle": "Admin home: business overview, setup checklist, quick actions and the Command Desk entry",
             "domain": "home",
             "kind": "base",
-            "screens": ["admin_dashboard.png", "admin_dashboard_2.png"],
+            "screens": ["admin_dashboard.png"],
             "parents": [],
         }
     )
@@ -119,7 +164,7 @@ def build_nodes():
             "subtitle": "Launcher for all 61 admin actions: search, recents, domain chips and grouped tiles",
             "domain": "home",
             "kind": "base",
-            "screens": ["command_desk.png", "command_desk_2.png", "command_desk_3.png"],
+            "screens": ["command_desk.png"],
             "parents": ["admin_dashboard"],
         }
     )
@@ -154,6 +199,16 @@ def build_nodes():
                 "parent": extra.get("parent"),
             }
         )
+    for n in nodes:
+        fp = full_path(n["id"])
+        if fp:
+            n["full"] = "full/" + n["id"] + ".png"
+            sz = png_size(fp)
+            if sz:
+                n["fullSize"] = sz
+        sc = scroll_files(n["id"])
+        if sc:
+            n["scrolls"] = sc
     return nodes
 
 
@@ -211,7 +266,7 @@ HTML_TEMPLATE = r"""<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>CareNest Admin Screen Flow</title>
-<meta name="claude:search" content="Interactive flow diagram of every CareNest admin screen captured from the app: the Admin Dashboard leads to the Command Desk, which opens 61 admin actions grouped by domain (Invoicing & Claims, Care & Clients, Rostering & Shifts, People & Payroll, Expenses, Intelligence & Analytics, Organisation Setup), with drill-down screens hanging off their parent tile. Click a screen to see its screenshot, description and connections.">
+<meta name="claude:search" content="Interactive flow diagram of every CareNest admin screen captured from the app: the Admin Dashboard leads to the Command Desk, which opens 61 admin actions grouped by domain (Invoicing & Claims, Care & Clients, Rostering & Shifts, People & Payroll, Expenses, Intelligence & Analytics, Organisation Setup), plus the Settings area (Change Password, Date Format, Theme, Feedback) reached from the dashboard gear, with full-length scroll-stitched screenshots and drill-down screens hanging off their parent tile. Click a screen to see its screenshot, description and connections.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap">
 <style>
@@ -221,6 +276,7 @@ HTML_TEMPLATE = r"""<!doctype html>
   --home:#ffd027; --home-ink:#12151a;
   --d-invoicingClaims:#ffc400; --d-careClients:#00a5b5; --d-rosteringShifts:#1d4ed8;
   --d-peoplePayroll:#eb3a24; --d-expenses:#7c3aed; --d-intelligenceAnalytics:#0f766e; --d-organisationSetup:#111827;
+  --d-settings:#b4236b;
   --on-dark-chip:#ffffff;
   color-scheme:light;
 }
@@ -231,6 +287,7 @@ HTML_TEMPLATE = r"""<!doctype html>
     --home:#ffd027; --home-ink:#12151a;
     --d-invoicingClaims:#ffc400; --d-careClients:#12b8c8; --d-rosteringShifts:#3b6ef5;
     --d-peoplePayroll:#ff5a45; --d-expenses:#9a6bff; --d-intelligenceAnalytics:#19a394; --d-organisationSetup:#3b465c;
+    --d-settings:#f06aa0;
     color-scheme:dark;
   }
 }
@@ -240,6 +297,7 @@ HTML_TEMPLATE = r"""<!doctype html>
   --home:#ffd027; --home-ink:#12151a;
   --d-invoicingClaims:#ffc400; --d-careClients:#12b8c8; --d-rosteringShifts:#3b6ef5;
   --d-peoplePayroll:#ff5a45; --d-expenses:#9a6bff; --d-intelligenceAnalytics:#19a394; --d-organisationSetup:#3b465c;
+  --d-settings:#f06aa0;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -307,6 +365,8 @@ svg.wires path.dim{opacity:.12}
 .drawer .shots button{flex:0 0 76%;scroll-snap-align:start;border:2px solid var(--ink);padding:0;background:#000;cursor:zoom-in}
 .drawer .shots img{border:0;display:block}
 .drawer .kicker{font:700 10px "Space Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.drawer .full button{padding:0;border:0;background:none;cursor:zoom-in;display:block;width:100%}
+.drawer .full img{border:2px solid var(--ink);background:#000;display:block}
 .drawer h2{font-size:20px;font-weight:800;letter-spacing:-.02em}
 .drawer .sub{color:var(--muted);font-size:12.5px}
 .drawer .links{display:flex;flex-direction:column;gap:6px}
@@ -362,6 +422,8 @@ footer{margin-top:22px;font-size:11px;color:var(--muted);border-top:1px solid va
 <script>
 const FLOW = __FLOW_JSON__;
 const SHOTS = __SHOTS_JSON__;
+const FULLS = __FULLS_JSON__;
+const SCROLLS = __SCROLLS_JSON__;
 const domainTitle = Object.fromEntries(FLOW.domains.map(d => [d.id, d.title]));
 const nodeById = Object.fromEntries(FLOW.nodes.map(n => [n.id, n]));
 const childrenOf = {};
@@ -416,13 +478,21 @@ function buildCanvas(){
     head.appendChild(el('span', '', d.title));
     head.appendChild(el('span', 'n', String(nodes.length + subs.length)));
     col.appendChild(head);
+    const placed = new Set();
+    const appendSubs = (pid) => {
+      for (const s of subs.filter(s => s.parent === pid)) {
+        if (placed.has(s.id)) continue;
+        placed.add(s.id); col.appendChild(card(s, true)); appendSubs(s.id);
+      }
+    };
     for (const n of nodes) {
       col.appendChild(card(n));
-      if (n.kind === 'tile') {
-        for (const s of subs.filter(s => s.parent === n.id)) col.appendChild(card(s, true));
-      }
+      if (n.kind === 'tile' || n.kind === 'base') appendSubs(n.id);
     }
-    for (const s of subs.filter(s => !s.parent || !nodes.some(n => n.id === s.parent))) col.appendChild(card(s, true));
+    for (const s of subs) {
+      if (placed.has(s.id)) continue;
+      placed.add(s.id); col.appendChild(card(s, true)); appendSubs(s.id);
+    }
     canvas.appendChild(col);
   }
   drawWires();
@@ -470,7 +540,7 @@ function drawWires(){
   FLOW.domains.forEach(d => {
     if (d.id === 'home') return;
     if (!canvas.querySelector(`.col[data-domain="${d.id}"]`)) return;
-    edges.push({ from: 'command_desk', to: 'domain-' + d.id });
+    edges.push({ from: d.id === 'settings' ? 'admin_dashboard' : 'command_desk', to: 'domain-' + d.id });
   });
   // Tile -> sub-screen (vertical within column)
   FLOW.nodes.filter(n => n.kind === 'sub' && n.parent).forEach(n => edges.push({ from: n.parent, to: n.id }));
@@ -522,16 +592,30 @@ function renderDrawer(n){
   body.appendChild(el('div', 'kicker', domainTitle[n.domain] || n.domain));
   body.appendChild(el('h2', '', n.title));
   if (n.subtitle) body.appendChild(el('div', 'sub', n.subtitle));
-  const shots = SHOTS[n.id] || [];
-  const strip = el('div', 'shots');
-  shots.forEach((src, i) => {
-    const b = el('button'); b.type = 'button';
-    const img = document.createElement('img'); img.src = src; img.alt = n.title + ' screenshot ' + (i + 1);
-    b.appendChild(img);
-    b.addEventListener('click', () => { lightboxImg.src = src; lightbox.classList.add('open'); });
-    strip.appendChild(b);
-  });
-  body.appendChild(strip);
+  const fullSrc = FULLS[n.id];
+  if (fullSrc) {
+    body.appendChild(el('div', 'kicker', 'Full-length screen'));
+    const full = el('div', 'full');
+    const fb = el('button'); fb.type = 'button';
+    const fimg = document.createElement('img'); fimg.src = fullSrc; fimg.alt = n.title + ' full-length screenshot';
+    fb.appendChild(fimg);
+    fb.addEventListener('click', () => { lightboxImg.src = fullSrc; lightbox.classList.add('open'); });
+    full.appendChild(fb);
+    body.appendChild(full);
+  }
+  const shots = (SHOTS[n.id] || []).concat(SCROLLS[n.id] || []);
+  if (shots.length) {
+    body.appendChild(el('div', 'kicker', fullSrc ? 'Viewport shots (top + each scroll step)' : 'Screenshots'));
+    const strip = el('div', 'shots');
+    shots.forEach((src, i) => {
+      const b = el('button'); b.type = 'button';
+      const img = document.createElement('img'); img.src = src; img.alt = n.title + ' screenshot ' + (i + 1);
+      b.appendChild(img);
+      b.addEventListener('click', () => { lightboxImg.src = src; lightbox.classList.add('open'); });
+      strip.appendChild(b);
+    });
+    body.appendChild(strip);
+  }
   const parents = (n.parents || []).filter(Boolean);
   if (parents.length) {
     body.appendChild(el('div', 'kicker', 'Opens from'));
@@ -634,7 +718,7 @@ document.addEventListener('keydown', e => {
 });
 window.addEventListener('resize', () => requestAnimationFrame(drawWires));
 const legend = document.getElementById('legend');
-[['home','Entry'],['invoicingClaims','Invoicing & Claims'],['careClients','Care & Clients'],['rosteringShifts','Rostering & Shifts'],['peoplePayroll','People & Payroll'],['expenses','Expenses'],['intelligenceAnalytics','Intelligence & Analytics'],['organisationSetup','Organisation Setup']].forEach(([id, label]) => {
+[['home','Entry'],['invoicingClaims','Invoicing & Claims'],['careClients','Care & Clients'],['rosteringShifts','Rostering & Shifts'],['peoplePayroll','People & Payroll'],['expenses','Expenses'],['intelligenceAnalytics','Intelligence & Analytics'],['organisationSetup','Organisation Setup'],['settings','Settings']].forEach(([id, label]) => {
   const s = el('span'); const i = el('i'); i.style.background = domainColor(id); s.appendChild(i); s.appendChild(document.createTextNode(label)); legend.appendChild(s);
 });
 render();
@@ -651,10 +735,20 @@ def main():
     write_mermaid(flow)
 
     shots = {}
+    fulls = {}
+    scrolls = {}
     for n in nodes:
-        shots[n["id"]] = [thumb_b64(s) for s in n["screens"] if exists(s)]
+        shots[n["id"]] = ["raw/" + s for s in n["screens"] if exists(s)]
+        if n.get("full"):
+            # full-length captures and scroll steps are referenced at full resolution
+            fulls[n["id"]] = "raw/" + n["full"]
+        sc = ["raw/" + s for s in n.get("scrolls", []) if exists(s)]
+        if sc:
+            scrolls[n["id"]] = sc
     html = HTML_TEMPLATE.replace("__FLOW_JSON__", json.dumps(flow)).replace(
         "__SHOTS_JSON__", json.dumps(shots)
+    ).replace("__FULLS_JSON__", json.dumps(fulls)).replace(
+        "__SCROLLS_JSON__", json.dumps(scrolls)
     )
     html = html.replace("CareNest Admin Screen Flow", "CareNest Admin Screen Flow")
     # fix a couple of accidental misspellings in the template copy

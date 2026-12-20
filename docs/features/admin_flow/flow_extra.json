@@ -238,5 +238,65 @@
     "parents": [
       "pricing-management"
     ]
+  },
+  {
+    "id": "settings",
+    "title": "Settings",
+    "subtitle": "Account, organisation, app preferences, owner tools and danger zone \u2014 opened from the Admin Dashboard gear icon or the Settings tab",
+    "domain": "settings",
+    "kind": "sub",
+    "parent": "admin_dashboard",
+    "screenshot": "settings.png",
+    "parents": [
+      "admin_dashboard"
+    ]
+  },
+  {
+    "id": "settings-change-password",
+    "title": "Change Password",
+    "subtitle": "Settings \u2192 Change Password: update the account password",
+    "domain": "settings",
+    "kind": "sub",
+    "parent": "settings",
+    "screenshot": "settings-change-password.png",
+    "parents": [
+      "settings"
+    ]
+  },
+  {
+    "id": "settings-date-format",
+    "title": "Date Format Settings",
+    "subtitle": "Settings \u2192 Date Format: choose how dates are displayed across the app",
+    "domain": "settings",
+    "kind": "sub",
+    "parent": "settings",
+    "screenshot": "settings-date-format.png",
+    "parents": [
+      "settings"
+    ]
+  },
+  {
+    "id": "settings-theme",
+    "title": "Theme Settings",
+    "subtitle": "Settings \u2192 Theme: light / dark / system appearance",
+    "domain": "settings",
+    "kind": "sub",
+    "parent": "settings",
+    "screenshot": "settings-theme.png",
+    "parents": [
+      "settings"
+    ]
+  },
+  {
+    "id": "settings-feedback",
+    "title": "Submit Feedback",
+    "subtitle": "Settings \u2192 Feedback: report issues or suggestions to the CareNest team",
+    "domain": "settings",
+    "kind": "sub",
+    "parent": "settings",
+    "screenshot": "settings-feedback.png",
+    "parents": [
+      "settings"
+    ]
   }
 ]
