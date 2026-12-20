@@ -598,16 +598,31 @@ exports.updateWorkerLocation = async (params) => {
   });
 
   if (!session) {
-    session = await RealtimeTrackingSession.create({
-      appointmentId: normalizedAppointmentId,
-      workerId: (workerId || '').toString().trim() || 'unknown-worker',
-      clientLocation: null,
-      startTime: updateTime,
-      status: 'active',
-      locations: [],
-      geofenceRadius: 100,
-      insideGeofence: false,
-    });
+    // A completed/stale session may already exist for this appointment
+    // (appointmentId is unique); restart it in place instead of inserting.
+    session = await RealtimeTrackingSession.findOneAndUpdate(
+      { appointmentId: normalizedAppointmentId },
+      {
+        $set: {
+          appointmentId: normalizedAppointmentId,
+          workerId: (workerId || '').toString().trim() || 'unknown-worker',
+          clientLocation: null,
+          startTime: updateTime,
+          endTime: null,
+          status: 'active',
+          locations: [],
+          geofenceRadius: 100,
+          insideGeofence: false,
+          arrivalTime: null,
+          departureTime: null,
+          lastUpdate: null,
+          progress: 0,
+          notes: '',
+          statusHistory: [],
+        },
+      },
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+    );
   }
 
   if (!hasValidClientLocation(session)) {

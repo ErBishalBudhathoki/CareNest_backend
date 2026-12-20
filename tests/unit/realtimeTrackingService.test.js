@@ -215,4 +215,41 @@ describe('realtimeTrackingService payloads', () => {
     expect(isWithinShiftTolerance(window, new Date('2026-12-19T23:29:00.000Z'), 30)).toBe(false);
     expect(isWithinShiftTolerance(window, new Date('2026-12-19T23:31:00.000Z'), 30)).toBe(true);
   });
+
+  test('updateWorkerLocation restarts an existing closed session instead of inserting a duplicate', async () => {
+    const restarted = {
+      appointmentId: 'appt-1',
+      workerId: 'worker@example.com',
+      status: 'active',
+      locations: [],
+      clientLocation: null,
+      save: jest.fn(async function save() {}),
+    };
+    mockSessionFindOne.mockResolvedValue(null);
+    mockSessionFindOneAndUpdate.mockResolvedValue(restarted);
+
+    const result = await service.updateWorkerLocation({
+      appointmentId: 'appt-1',
+      workerId: 'worker@example.com',
+      latitude: -33.86,
+      longitude: 151.2,
+      accuracy: 6,
+    });
+
+    expect(mockSessionCreate).not.toHaveBeenCalled();
+    expect(mockSessionFindOneAndUpdate).toHaveBeenCalledWith(
+      { appointmentId: 'appt-1' },
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          status: 'active',
+          locations: [],
+          endTime: null,
+        }),
+      }),
+      expect.objectContaining({ upsert: true })
+    );
+    expect(result.latitude).toBe(-33.86);
+    expect(result.longitude).toBe(151.2);
+    expect(restarted.locations).toHaveLength(1);
+  });
 });
