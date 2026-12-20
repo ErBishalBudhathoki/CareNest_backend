@@ -22,15 +22,23 @@ jest.mock('../../models/RealtimeTrackingSession', () => ({
   create: (...args) => mockSessionCreate(...args),
 }));
 
-const chainNull = () => ({ lean: async () => null });
+const chainNull = () => ({ lean: async () => null, select: () => chainNull() });
 jest.mock('../../models/ClientAssignment', () => ({ findOne: jest.fn(() => chainNull()) }));
 jest.mock('../../models/GeofenceLocation', () => ({ findOne: jest.fn(() => chainNull()) }));
 jest.mock('../../models/Client', () => ({ findOne: jest.fn(() => chainNull()) }));
 
+const mockPrefFindOne = jest.fn();
+jest.mock('../../models/NotificationPreference', () => ({
+  findOne: (...args) => mockPrefFindOne(...args),
+}));
+
 const service = require('../../services/realtimeTrackingService');
 
 describe('realtimeTrackingService payloads', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockPrefFindOne.mockReturnValue(chainNull());
+  });
 
   test('startTrackingSession returns the TrackingSession contract', async () => {
     mockSessionFindOneAndUpdate.mockResolvedValue({});
@@ -149,5 +157,62 @@ describe('realtimeTrackingService payloads', () => {
     expect(staleDoc.status).toBe('stale');
     expect(staleDoc.endTime).toEqual(staleDoc.lastUpdate);
     expect(staleDoc.save).toHaveBeenCalled();
+  });
+
+  test('location sharing disabled hides live data and rejects updates', async () => {
+    mockPrefFindOne.mockReturnValue({
+      select: () => ({ lean: async () => ({ locationSharingEnabled: false }) }),
+    });
+
+    await expect(
+      service.startTrackingSession({ appointmentId: 'appt-1', workerId: 'worker@example.com' })
+    ).rejects.toMatchObject({ statusCode: 403 });
+
+    await expect(
+      service.updateWorkerLocation({
+        appointmentId: 'appt-1',
+        workerId: 'worker@example.com',
+        latitude: -33.86,
+        longitude: 151.2,
+      })
+    ).rejects.toMatchObject({ statusCode: 403 });
+
+    mockSessionFindOne.mockResolvedValue({
+      appointmentId: 'appt-1',
+      workerId: 'worker@example.com',
+      status: 'active',
+      locations: [{ latitude: -33.86, longitude: 151.2, accuracy: 5, timestamp: new Date() }],
+      save: jest.fn(),
+    });
+    await expect(service.getLiveTrackingData('appt-1')).resolves.toBeNull();
+  });
+
+  test('live data is only exposed within the scheduled shift plus tolerance', async () => {
+    const session = {
+      appointmentId: 'appt-1',
+      workerId: 'worker@example.com',
+      status: 'active',
+      locations: [{ latitude: -33.86, longitude: 151.2, accuracy: 5, timestamp: new Date() }],
+      save: jest.fn(),
+    };
+    mockSessionFindOne.mockResolvedValue(session);
+
+    const {
+      resolveShiftWindowForAppointment,
+      isWithinShiftTolerance,
+    } = service._internal;
+
+    // No resolvable shift -> allowed (assignment mock returns null).
+    expect(await resolveShiftWindowForAppointment({ appointmentId: 'appt-1', workerId: 'w' })).toBeNull();
+    expect(isWithinShiftTolerance(null, new Date())).toBe(true);
+
+    const window = {
+      startAt: new Date('2026-12-20T00:00:00.000Z'),
+      endAt: new Date('2026-12-20T04:00:00.000Z'),
+    };
+    expect(isWithinShiftTolerance(window, new Date('2026-12-20T04:29:00.000Z'), 30)).toBe(true);
+    expect(isWithinShiftTolerance(window, new Date('2026-12-20T04:31:00.000Z'), 30)).toBe(false);
+    expect(isWithinShiftTolerance(window, new Date('2026-12-19T23:29:00.000Z'), 30)).toBe(false);
+    expect(isWithinShiftTolerance(window, new Date('2026-12-19T23:31:00.000Z'), 30)).toBe(true);
   });
 });

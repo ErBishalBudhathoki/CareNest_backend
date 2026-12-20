@@ -49,6 +49,10 @@ const notificationPreferenceSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    locationSharingEnabled: {
+      type: Boolean,
+      default: true,
+    },
     geofenceRadiusKm: {
       type: Number,
       default: 5.0,

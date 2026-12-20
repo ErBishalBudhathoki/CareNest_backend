@@ -49,6 +49,7 @@ const buildDefaultPreferences = (userId, userEmail = null) => ({
   },
   smartTimingEnabled: true,
   geofenceEnabled: true,
+  locationSharingEnabled: true,
   geofenceRadiusKm: 5.0,
   soundEnabled: true,
   vibrationEnabled: true,
@@ -85,6 +86,9 @@ const sanitizePreferenceUpdates = (updates = {}) => {
   }
   if (updates.geofenceEnabled !== undefined) {
     safe.geofenceEnabled = !!updates.geofenceEnabled;
+  }
+  if (updates.locationSharingEnabled !== undefined) {
+    safe.locationSharingEnabled = !!updates.locationSharingEnabled;
   }
   if (updates.geofenceRadiusKm !== undefined) {
     const radius = Number(updates.geofenceRadiusKm);

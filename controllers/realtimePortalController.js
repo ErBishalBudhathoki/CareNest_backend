@@ -39,9 +39,9 @@ exports.startTracking = async (req, res) => {
     });
   } catch (error) {
     console.error('Error starting tracking:', error);
-    res.status(500).json({
+    res.status(Number(error?.statusCode) || 500).json({
       success: false,
-      message: 'Error starting tracking session',
+      message: error?.message || 'Error starting tracking session',
       error: error.message,
     });
   }
@@ -77,9 +77,9 @@ exports.updateLocation = async (req, res) => {
     });
   } catch (error) {
     console.error('Error updating location:', error);
-    res.status(500).json({
+    res.status(Number(error?.statusCode) || 500).json({
       success: false,
-      message: 'Error updating location',
+      message: error?.message || 'Error updating location',
       error: error.message,
     });
   }

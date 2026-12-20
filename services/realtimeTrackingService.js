@@ -10,6 +10,11 @@ const RealtimeTrackingSession = require('../models/RealtimeTrackingSession');
 const ClientAssignment = require('../models/ClientAssignment');
 const GeofenceLocation = require('../models/GeofenceLocation');
 const Client = require('../models/Client');
+const NotificationPreference = require('../models/NotificationPreference');
+const { zonedWallClockToUtc } = require('../utils/dateHelpers');
+
+const TRACKING_TIMEZONE = 'Australia/Sydney';
+const DEFAULT_SHIFT_TOLERANCE_MINUTES = 30;
 
 const geofenceStates = new Map();
 const addressGeocodeCache = new Map();
@@ -328,6 +333,106 @@ const resolveClientDestinationForAppointment = async ({ appointmentId, workerId 
   return null;
 };
 
+const getShiftToleranceMinutes = () => {
+  const raw = Number(process.env.TRACKING_SHIFT_TOLERANCE_MINUTES);
+  return Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_SHIFT_TOLERANCE_MINUTES;
+};
+
+const parseScheduleDateParts = (dateValue) => {
+  if (!dateValue) return null;
+  if (dateValue instanceof Date && !Number.isNaN(dateValue.getTime())) {
+    return {
+      year: dateValue.getUTCFullYear(),
+      month: dateValue.getUTCMonth() + 1,
+      day: dateValue.getUTCDate(),
+    };
+  }
+  const match = String(dateValue).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (!match) return null;
+  return { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
+};
+
+const parseTimeMinutes = (value) => {
+  const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return hours * 60 + minutes;
+};
+
+/**
+ * Resolve the scheduled shift window (Australia/Sydney wall clock) for an
+ * appointment id (schedule item `_id` or legacy `<assignmentId>_<index>`).
+ */
+const resolveShiftWindowForAppointment = async ({ appointmentId, workerId }) => {
+  const normalizedAppointmentId = (appointmentId || '').toString().trim();
+  if (!normalizedAppointmentId) return null;
+  const workerEmail = normalizeWorkerEmail(workerId);
+
+  const assignment =
+    (await findAssignmentByScheduleId({ appointmentId: normalizedAppointmentId, workerEmail })) ||
+    (await findAssignmentByLegacyAppointmentId({ appointmentId: normalizedAppointmentId, workerEmail }));
+  if (!assignment) return null;
+
+  const schedules = Array.isArray(assignment.schedule) ? assignment.schedule : [];
+  let item = null;
+  if (mongoose.Types.ObjectId.isValid(normalizedAppointmentId)) {
+    item = schedules.find((entry) => entry?._id?.toString() === normalizedAppointmentId) || null;
+  }
+  if (!item) {
+    const legacy = normalizedAppointmentId.match(/^([a-f0-9]{24})_(\d+)$/i);
+    if (legacy) item = schedules[Number(legacy[2])] || null;
+  }
+  if (!item) return null;
+
+  const parts = parseScheduleDateParts(item.date);
+  const startMinutes = parseTimeMinutes(item.startTime);
+  const endMinutes = parseTimeMinutes(item.endTime);
+  if (!parts || startMinutes == null || endMinutes == null) return null;
+
+  const startAt = zonedWallClockToUtc(
+    parts.year,
+    parts.month,
+    parts.day,
+    Math.floor(startMinutes / 60),
+    startMinutes % 60,
+    TRACKING_TIMEZONE
+  );
+  let endAt = zonedWallClockToUtc(
+    parts.year,
+    parts.month,
+    parts.day,
+    Math.floor(endMinutes / 60),
+    endMinutes % 60,
+    TRACKING_TIMEZONE
+  );
+  if (endAt.getTime() <= startAt.getTime()) {
+    endAt = new Date(endAt.getTime() + 24 * 60 * 60 * 1000);
+  }
+  return { startAt, endAt };
+};
+
+const isWithinShiftTolerance = (window, now = new Date(), toleranceMinutes = getShiftToleranceMinutes()) => {
+  if (!window || !window.startAt || !window.endAt) return true;
+  const toleranceMs = Math.max(0, Number(toleranceMinutes) || 0) * 60 * 1000;
+  const nowMs = new Date(now).getTime();
+  return nowMs >= window.startAt.getTime() - toleranceMs && nowMs <= window.endAt.getTime() + toleranceMs;
+};
+
+/** Workers can opt out of sharing location from notification/location settings. */
+const isWorkerLocationSharingEnabled = async (workerId) => {
+  const normalized = (workerId || '').toString().trim();
+  if (!normalized) return true;
+  const pref = await NotificationPreference.findOne({
+    $or: [{ userId: normalized }, { userEmail: normalized.toLowerCase() }],
+  })
+    .select({ locationSharingEnabled: 1 })
+    .lean();
+  if (!pref) return true;
+  return pref.locationSharingEnabled !== false;
+};
+
 const buildLiveTrackingFromSession = (session, appointmentIdOverride = null) => {
   if (!session) return null;
 
@@ -395,6 +500,11 @@ const buildLiveTrackingFromSession = (session, appointmentIdOverride = null) => 
  */
 exports.startTrackingSession = async (params) => {
   const { appointmentId, workerId, clientLocation } = params;
+  if (!(await isWorkerLocationSharingEnabled(workerId))) {
+    const error = new Error('Location sharing is disabled for this worker');
+    error.statusCode = 403;
+    throw error;
+  }
   const normalizedAppointmentId = appointmentId.toString().trim();
   const normalizedClientLocation = normalizeCoordinatePoint(clientLocation);
   const fallbackDestination =
@@ -466,6 +576,21 @@ exports.updateWorkerLocation = async (params) => {
 
   const normalizedAppointmentId = appointmentId.toString().trim();
   const updateTime = timestamp ? new Date(timestamp) : new Date();
+  const sharingWorkerId = (workerId || '').toString().trim();
+  if (!(await isWorkerLocationSharingEnabled(sharingWorkerId))) {
+    const error = new Error('Location sharing is disabled for this worker');
+    error.statusCode = 403;
+    throw error;
+  }
+  const shiftWindow = await resolveShiftWindowForAppointment({
+    appointmentId: normalizedAppointmentId,
+    workerId: sharingWorkerId,
+  });
+  if (!isWithinShiftTolerance(shiftWindow, updateTime)) {
+    const error = new Error('Outside the active shift window');
+    error.statusCode = 403;
+    throw error;
+  }
 
   let session = await RealtimeTrackingSession.findOne({
     appointmentId: normalizedAppointmentId,
@@ -739,6 +864,18 @@ exports.getLiveTrackingData = async (appointmentId) => {
   if (!session) {
     return null;
   }
+  // Only expose location while the worker has sharing enabled and is within
+  // their scheduled shift (with a tolerance either side).
+  if (!(await isWorkerLocationSharingEnabled(session.workerId))) {
+    return null;
+  }
+  const liveShiftWindow = await resolveShiftWindowForAppointment({
+    appointmentId: normalizedAppointmentId,
+    workerId: session.workerId,
+  });
+  if (!isWithinShiftTolerance(liveShiftWindow, new Date())) {
+    return null;
+  }
   if (!hasValidClientLocation(session)) {
     const fallbackDestination = await resolveClientDestinationForAppointment({
       appointmentId: normalizedAppointmentId,
@@ -813,6 +950,13 @@ exports.getLatestLiveTrackingDataForAppointments = async (appointmentIds = []) =
  * all since start) for `olderThanMinutes` is closed as `stale` so clients and
  * admins never see a frozen "live" marker. Returns the affected sessions.
  */
+exports._internal = {
+  resolveShiftWindowForAppointment,
+  isWithinShiftTolerance,
+  isWorkerLocationSharingEnabled,
+  getShiftToleranceMinutes,
+};
+
 exports.expireStaleTrackingSessions = async ({ olderThanMinutes = 30, now = new Date() } = {}) => {
   const minutes = Number.isFinite(Number(olderThanMinutes))
     ? Math.max(1, Number(olderThanMinutes))
