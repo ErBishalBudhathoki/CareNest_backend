@@ -1,0 +1,1552 @@
+{
+  "title": "CareNest Admin \u2014 Screen Flow",
+  "generatedAt": "2026-12-20",
+  "domains": [
+    {
+      "id": "home",
+      "title": "Entry"
+    },
+    {
+      "id": "invoicingClaims",
+      "title": "Invoicing & Claims"
+    },
+    {
+      "id": "careClients",
+      "title": "Care & Clients"
+    },
+    {
+      "id": "rosteringShifts",
+      "title": "Rostering & Shifts"
+    },
+    {
+      "id": "peoplePayroll",
+      "title": "People & Payroll"
+    },
+    {
+      "id": "expenses",
+      "title": "Expenses"
+    },
+    {
+      "id": "intelligenceAnalytics",
+      "title": "Intelligence & Analytics"
+    },
+    {
+      "id": "organisationSetup",
+      "title": "Organisation Setup"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "admin_dashboard",
+      "title": "Admin Dashboard",
+      "subtitle": "Admin home: business overview, setup checklist, quick actions and the Command Desk entry",
+      "domain": "home",
+      "kind": "base",
+      "screens": [
+        "admin_dashboard.png",
+        "admin_dashboard_2.png"
+      ],
+      "parents": []
+    },
+    {
+      "id": "command_desk",
+      "title": "Command Desk",
+      "subtitle": "Launcher for all 61 admin actions: search, recents, domain chips and grouped tiles",
+      "domain": "home",
+      "kind": "base",
+      "screens": [
+        "command_desk.png",
+        "command_desk_2.png",
+        "command_desk_3.png"
+      ],
+      "parents": [
+        "admin_dashboard"
+      ]
+    },
+    {
+      "id": "generate-invoices",
+      "title": "Generate Invoices",
+      "subtitle": "Select employees and generate their invoices",
+      "domain": "invoicingClaims",
+      "kind": "tile",
+      "screens": [
+        "generate-invoices.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "employee-invoice",
+      "title": "Employee Invoice",
+      "subtitle": "Individual employee invoicing",
+      "domain": "invoicingClaims",
+      "kind": "tile",
+      "screens": [
+        "employee-invoice.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "auto-invoices",
+      "title": "Auto Invoices",
+      "subtitle": "Automatic invoice generation",
+      "domain": "invoicingClaims",
+      "kind": "tile",
+      "screens": [
+        "auto-invoices.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "enhanced-invoice",
+      "title": "Enhanced Invoice",
+      "subtitle": "Advanced invoicing features",
+      "domain": "invoicingClaims",
+      "kind": "tile",
+      "screens": [
+        "enhanced-invoice.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "invoice-list",
+      "title": "Invoice List",
+      "subtitle": "View all generated invoices",
+      "domain": "invoicingClaims",
+      "kind": "tile",
+      "screens": [
+        "invoice-list.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "client-invoice-run",
+      "title": "Client Invoice Run",
+      "subtitle": "Time-band NDIS & SIL invoices for a billing period",
+      "domain": "invoicingClaims",
+      "kind": "tile",
+      "screens": [
+        "client-invoice-run.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "smart-invoicing",
+      "title": "Smart Invoicing",
+      "subtitle": "AI error detection & payment predictions",
+      "domain": "invoicingClaims",
+      "kind": "tile",
+      "screens": [
+        "smart-invoicing.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "ndis-claiming",
+      "title": "NDIS Claiming",
+      "subtitle": "Create and submit NDIS claim batches",
+      "domain": "invoicingClaims",
+      "kind": "tile",
+      "screens": [
+        "ndis-claiming.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "price-change-consents",
+      "title": "Price Change Consents",
+      "subtitle": "Participant agreements to price changes",
+      "domain": "invoicingClaims",
+      "kind": "tile",
+      "screens": [
+        "price-change-consents.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "client-list",
+      "title": "Client List",
+      "subtitle": "Manage clients, activation status, and setup emails",
+      "domain": "careClients",
+      "kind": "tile",
+      "screens": [
+        "client-list.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "add-client",
+      "title": "Add Client",
+      "subtitle": "Register a new participant",
+      "domain": "careClients",
+      "kind": "tile",
+      "screens": [
+        "add-client.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "sil-management",
+      "title": "SIL Management",
+      "subtitle": "Supported Independent Living properties and rosters",
+      "domain": "careClients",
+      "kind": "tile",
+      "screens": [
+        "sil-management.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "client-feedback",
+      "title": "Client Feedback",
+      "subtitle": "View service ratings and comments",
+      "domain": "careClients",
+      "kind": "tile",
+      "screens": [
+        "client-feedback.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "service-expectations",
+      "title": "Service Expectations",
+      "subtitle": "Recurring services clients expect to be scheduled",
+      "domain": "careClients",
+      "kind": "tile",
+      "screens": [
+        "service-expectations.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "realtime-portal",
+      "title": "Real-Time Portal",
+      "subtitle": "Live insights & service confirmations",
+      "domain": "careClients",
+      "kind": "tile",
+      "screens": [
+        "realtime-portal.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "client-pricing-review",
+      "title": "Client Pricing Review",
+      "subtitle": "Review client-specific rates and agreements",
+      "domain": "careClients",
+      "kind": "tile",
+      "screens": [
+        "client-pricing-review.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "schedule",
+      "title": "Schedule",
+      "subtitle": "Manage shifts and assignments",
+      "domain": "rosteringShifts",
+      "kind": "tile",
+      "screens": [
+        "schedule.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "smart-scheduling",
+      "title": "Smart Scheduling",
+      "subtitle": "Auto-schedule from client expectations & availability",
+      "domain": "rosteringShifts",
+      "kind": "tile",
+      "screens": [
+        "smart-scheduling.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "view-assignments",
+      "title": "View Assignments",
+      "subtitle": "All client\u2013employee assignments",
+      "domain": "rosteringShifts",
+      "kind": "tile",
+      "screens": [
+        "view-assignments.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "assign-clients",
+      "title": "Assign Clients",
+      "subtitle": "Assign employees to clients",
+      "domain": "rosteringShifts",
+      "kind": "tile",
+      "screens": [
+        "assign-clients.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "holidays",
+      "title": "Holidays",
+      "subtitle": "Public holidays used in scheduling and payroll",
+      "domain": "rosteringShifts",
+      "kind": "tile",
+      "screens": [
+        "holidays.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "employee-tracking",
+      "title": "Employee Tracking",
+      "subtitle": "Live employee status and shift tracking",
+      "domain": "rosteringShifts",
+      "kind": "tile",
+      "screens": [
+        "employee-tracking.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "staff-onboarding",
+      "title": "Staff Onboarding",
+      "subtitle": "Review staff onboarding submissions",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "staff-onboarding.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "certification-audit",
+      "title": "Certification Audit",
+      "subtitle": "Audit employee certifications",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "certification-audit.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "certification-requirements",
+      "title": "Certification Requirements",
+      "subtitle": "Required certifications for roles",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "certification-requirements.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "training-management",
+      "title": "Training Management",
+      "subtitle": "Training modules and assignments",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "training-management.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "compliance-management",
+      "title": "Compliance Checklists",
+      "subtitle": "Compliance checklists and status",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "compliance-management.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "compliance-automation",
+      "title": "Compliance Automation",
+      "subtitle": "Automated compliance monitoring",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "compliance-automation.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "requests-dashboard",
+      "title": "Requests",
+      "subtitle": "Employee leave, shift and availability requests",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "requests-dashboard.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "advanced-payroll",
+      "title": "Advanced Payroll",
+      "subtitle": "SCHADS award payroll calculations",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "advanced-payroll.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "payroll-adjustments",
+      "title": "Payroll Adjustments",
+      "subtitle": "Adjust employee pay and rates",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "payroll-adjustments.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "payroll-export",
+      "title": "Payroll Export",
+      "subtitle": "Export timesheets for payroll",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "payroll-export.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "payslips",
+      "title": "Payslips",
+      "subtitle": "Generate, view and download employee payslips",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "payslips.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "employee-availability",
+      "title": "Employee Availability",
+      "subtitle": "Weekly availability windows and date exceptions",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "employee-availability.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "superannuation-admin",
+      "title": "Superannuation",
+      "subtitle": "View and update super fund details per employee",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "superannuation-admin.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "employee-pay-rates",
+      "title": "Employee Pay Rates",
+      "subtitle": "Base rates, loadings and allowances per employee",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "employee-pay-rates.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "earnings",
+      "title": "Earnings Dashboard",
+      "subtitle": "Revenue, margins and earnings overview",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "earnings.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "mileage",
+      "title": "Mileage",
+      "subtitle": "Track trips and reimbursable mileage",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "mileage.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "team-dashboard",
+      "title": "Team Dashboard",
+      "subtitle": "Team coordination and broadcasts",
+      "domain": "peoplePayroll",
+      "kind": "tile",
+      "screens": [
+        "team-dashboard.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "expense-management",
+      "title": "Expense Management",
+      "subtitle": "Employee expenses and reimbursements",
+      "domain": "expenses",
+      "kind": "tile",
+      "screens": [
+        "expense-management.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "smart-expenses",
+      "title": "Smart Expenses",
+      "subtitle": "Receipt scanning with AI categorization",
+      "domain": "expenses",
+      "kind": "tile",
+      "screens": [
+        "smart-expenses.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "scan-invoice",
+      "title": "Scan Invoice",
+      "subtitle": "Scan supplier invoices with the camera",
+      "domain": "expenses",
+      "kind": "tile",
+      "screens": [
+        "scan-invoice.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "predictive-analytics",
+      "title": "Predictive Analytics",
+      "subtitle": "Forecast demand and risk",
+      "domain": "intelligenceAnalytics",
+      "kind": "tile",
+      "screens": [
+        "predictive-analytics.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "workforce-analytics",
+      "title": "Workforce Analytics",
+      "subtitle": "Workforce performance analytics",
+      "domain": "intelligenceAnalytics",
+      "kind": "tile",
+      "screens": [
+        "workforce-analytics.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "workforce-optimization",
+      "title": "Workforce Optimization",
+      "subtitle": "Staffing allocation and optimisation",
+      "domain": "intelligenceAnalytics",
+      "kind": "tile",
+      "screens": [
+        "workforce-optimization.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "care-intelligence",
+      "title": "Care Intelligence",
+      "subtitle": "Client care insights",
+      "domain": "intelligenceAnalytics",
+      "kind": "tile",
+      "screens": [
+        "care-intelligence.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "financial-intelligence",
+      "title": "Financial Intelligence",
+      "subtitle": "Financial performance intelligence",
+      "domain": "intelligenceAnalytics",
+      "kind": "tile",
+      "screens": [
+        "financial-intelligence.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "bulk-actions",
+      "title": "Bulk Actions",
+      "subtitle": "Bulk operations across records",
+      "domain": "intelligenceAnalytics",
+      "kind": "tile",
+      "screens": [
+        "bulk-actions.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "communication-hub",
+      "title": "Communication Hub",
+      "subtitle": "Broadcasts and messaging",
+      "domain": "intelligenceAnalytics",
+      "kind": "tile",
+      "screens": [
+        "communication-hub.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "voice-assistant",
+      "title": "Voice Assistant",
+      "subtitle": "Voice-driven actions",
+      "domain": "intelligenceAnalytics",
+      "kind": "tile",
+      "screens": [
+        "voice-assistant.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "organisation-details",
+      "title": "Organisation Details",
+      "subtitle": "Organisation profile and registration",
+      "domain": "organisationSetup",
+      "kind": "tile",
+      "screens": [
+        "organisation-details.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "bank-details",
+      "title": "Bank Details",
+      "subtitle": "Payout account for invoices",
+      "domain": "organisationSetup",
+      "kind": "tile",
+      "screens": [
+        "bank-details.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "email-settings",
+      "title": "Email Settings",
+      "subtitle": "Organisation mailbox for sending documents",
+      "domain": "organisationSetup",
+      "kind": "tile",
+      "screens": [
+        "email-settings.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "payment-settings",
+      "title": "Payment Settings",
+      "subtitle": "Online payment and Stripe settings",
+      "domain": "organisationSetup",
+      "kind": "tile",
+      "screens": [
+        "payment-settings.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "pricing-management",
+      "title": "Pricing Management",
+      "subtitle": "NDIS pricing and custom rates",
+      "domain": "organisationSetup",
+      "kind": "tile",
+      "screens": [
+        "pricing-management.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "businesses",
+      "title": "Businesses",
+      "subtitle": "Businesses your clients use",
+      "domain": "organisationSetup",
+      "kind": "tile",
+      "screens": [
+        "businesses.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "add-business",
+      "title": "Add Business",
+      "subtitle": "Register a new business",
+      "domain": "organisationSetup",
+      "kind": "tile",
+      "screens": [
+        "add-business.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "note-templates",
+      "title": "Note Templates",
+      "subtitle": "Reusable shift note templates",
+      "domain": "organisationSetup",
+      "kind": "tile",
+      "screens": [
+        "note-templates.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "offline-sync",
+      "title": "Offline Sync",
+      "subtitle": "Offline data queue and sync status",
+      "domain": "organisationSetup",
+      "kind": "tile",
+      "screens": [
+        "offline-sync.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "notification-settings",
+      "title": "Notification Settings",
+      "subtitle": "Notification preferences",
+      "domain": "organisationSetup",
+      "kind": "tile",
+      "screens": [
+        "notification-settings.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "api-usage",
+      "title": "API Usage Dashboard",
+      "subtitle": "API usage and rate limits",
+      "domain": "organisationSetup",
+      "kind": "tile",
+      "screens": [
+        "api-usage.png"
+      ],
+      "parents": [
+        "command_desk"
+      ]
+    },
+    {
+      "id": "invoice-detail",
+      "title": "Invoice Detail",
+      "subtitle": "Single invoice: line items, billing details, actions (mark paid, send, share, delete)",
+      "domain": "invoicingClaims",
+      "kind": "sub",
+      "screens": [
+        "invoice-detail.png"
+      ],
+      "parents": [
+        "invoice-list"
+      ],
+      "parent": "invoice-list"
+    },
+    {
+      "id": "sil-rosters",
+      "title": "SIL Rosters",
+      "subtitle": "SIL Management \u2192 Rosters tab: weekly property roster with staff-ratio compliance",
+      "domain": "careClients",
+      "kind": "sub",
+      "screens": [
+        "sil-rosters.png"
+      ],
+      "parents": [
+        "sil-management"
+      ],
+      "parent": "sil-management"
+    },
+    {
+      "id": "sil-agreements",
+      "title": "SIL Service Agreements",
+      "subtitle": "SIL Management \u2192 Agreements tab: participant service agreements and clause library",
+      "domain": "careClients",
+      "kind": "sub",
+      "screens": [
+        "sil-agreements.png"
+      ],
+      "parents": [
+        "sil-management"
+      ],
+      "parent": "sil-management"
+    },
+    {
+      "id": "service-expectations-client",
+      "title": "Client Service Expectations",
+      "subtitle": "Service Expectations \u2192 client: recurring support patterns (NDIS item, days, times, preferred employees)",
+      "domain": "careClients",
+      "kind": "sub",
+      "screens": [
+        "service-expectations-client.png"
+      ],
+      "parents": [
+        "service-expectations"
+      ],
+      "parent": "service-expectations"
+    },
+    {
+      "id": "service-expectations-editor",
+      "title": "Service Expectation Editor",
+      "subtitle": "Add or edit a recurring expected service (NDIS item picker, days, times, frequency)",
+      "domain": "careClients",
+      "kind": "sub",
+      "screens": [
+        "service-expectations-editor.png"
+      ],
+      "parents": [
+        "service-expectations"
+      ],
+      "parent": "service-expectations"
+    },
+    {
+      "id": "realtime-live-insights",
+      "title": "Live Insights",
+      "subtitle": "Real-Time Portal \u2192 Live Insights: worker location map with REST polling (LIVE when a shift is tracked)",
+      "domain": "careClients",
+      "kind": "sub",
+      "screens": [
+        "realtime-live-insights.png"
+      ],
+      "parents": [
+        "realtime-portal"
+      ],
+      "parent": "realtime-portal"
+    },
+    {
+      "id": "realtime-appointment-timeline",
+      "title": "Appointment Timeline",
+      "subtitle": "Real-Time Portal \u2192 Appointment Timeline: chronological service ledger with audit details",
+      "domain": "careClients",
+      "kind": "sub",
+      "screens": [
+        "realtime-appointment-timeline.png"
+      ],
+      "parents": [
+        "realtime-portal"
+      ],
+      "parent": "realtime-portal"
+    },
+    {
+      "id": "realtime-messaging-audit",
+      "title": "Secure Messaging Ledger",
+      "subtitle": "Real-Time Portal \u2192 Secure Messaging: audited conversation threads and transcripts",
+      "domain": "careClients",
+      "kind": "sub",
+      "screens": [
+        "realtime-messaging-audit.png"
+      ],
+      "parents": [
+        "realtime-portal"
+      ],
+      "parent": "realtime-portal"
+    },
+    {
+      "id": "realtime-service-confirmation",
+      "title": "Service Confirmation Ledger",
+      "subtitle": "Real-Time Portal \u2192 Service Confirmation: completed shifts awaiting client confirmation",
+      "domain": "careClients",
+      "kind": "sub",
+      "screens": [
+        "realtime-service-confirmation.png"
+      ],
+      "parents": [
+        "realtime-portal"
+      ],
+      "parent": "realtime-portal"
+    },
+    {
+      "id": "realtime-family-access",
+      "title": "Family Administration",
+      "subtitle": "Real-Time Portal \u2192 Family Access: family member permissions and audit",
+      "domain": "careClients",
+      "kind": "sub",
+      "screens": [
+        "realtime-family-access.png"
+      ],
+      "parents": [
+        "realtime-portal"
+      ],
+      "parent": "realtime-portal"
+    },
+    {
+      "id": "smart-scheduling-draft",
+      "title": "Smart Scheduling Draft",
+      "subtitle": "Generated draft schedule: proposed employees with match score and factors, approve/discard",
+      "domain": "rosteringShifts",
+      "kind": "sub",
+      "screens": [
+        "smart-scheduling-draft.png"
+      ],
+      "parents": [
+        "smart-scheduling"
+      ],
+      "parent": "smart-scheduling"
+    },
+    {
+      "id": "schedule-next-week",
+      "title": "Schedule \u2014 Next Week",
+      "subtitle": "Schedule \u2192 next week: approved shifts across the roster week",
+      "domain": "rosteringShifts",
+      "kind": "sub",
+      "screens": [
+        "schedule-next-week.png"
+      ],
+      "parents": [
+        "schedule"
+      ],
+      "parent": "schedule"
+    },
+    {
+      "id": "view-assignments-details",
+      "title": "Assignment Details",
+      "subtitle": "View Assignments \u2192 assignment: shift list and details per employee-client pair",
+      "domain": "rosteringShifts",
+      "kind": "sub",
+      "screens": [
+        "view-assignments-details.png"
+      ],
+      "parents": [
+        "view-assignments"
+      ],
+      "parent": "view-assignments"
+    },
+    {
+      "id": "employee-availability-editor",
+      "title": "Availability Editor",
+      "subtitle": "Employee Availability \u2192 employee: weekly windows, date exceptions, max weekly hours",
+      "domain": "peoplePayroll",
+      "kind": "sub",
+      "screens": [
+        "employee-availability-editor.png"
+      ],
+      "parents": [
+        "employee-availability"
+      ],
+      "parent": "employee-availability"
+    },
+    {
+      "id": "superannuation-editor",
+      "title": "Superannuation Editor",
+      "subtitle": "Superannuation \u2192 employee: fund details form used on payslips",
+      "domain": "peoplePayroll",
+      "kind": "sub",
+      "screens": [
+        "superannuation-editor.png"
+      ],
+      "parents": [
+        "superannuation-admin"
+      ],
+      "parent": "superannuation-admin"
+    },
+    {
+      "id": "requests-approved",
+      "title": "Requests \u2014 Approved",
+      "subtitle": "Requests \u2192 Approved tab: approved leave and shift requests",
+      "domain": "peoplePayroll",
+      "kind": "sub",
+      "screens": [
+        "requests-approved.png"
+      ],
+      "parents": [
+        "requests-dashboard"
+      ],
+      "parent": "requests-dashboard"
+    },
+    {
+      "id": "advanced-payroll-employee",
+      "title": "Advanced Payroll \u2014 Employee",
+      "subtitle": "Advanced Payroll \u2192 employee run selection",
+      "domain": "peoplePayroll",
+      "kind": "sub",
+      "screens": [
+        "advanced-payroll-employee.png"
+      ],
+      "parents": [
+        "advanced-payroll"
+      ],
+      "parent": "advanced-payroll"
+    },
+    {
+      "id": "organisation-details-edit",
+      "title": "Edit Organisation",
+      "subtitle": "Organisation Details \u2192 edit: profile, contact, banking, NDIS registration",
+      "domain": "organisationSetup",
+      "kind": "sub",
+      "screens": [
+        "organisation-details-edit.png"
+      ],
+      "parents": [
+        "organisation-details"
+      ],
+      "parent": "organisation-details"
+    },
+    {
+      "id": "email-settings-update",
+      "title": "Email Settings \u2014 Update",
+      "subtitle": "Email Settings \u2192 update form: business name, Gmail address, app password",
+      "domain": "organisationSetup",
+      "kind": "sub",
+      "screens": [
+        "email-settings-update.png"
+      ],
+      "parents": [
+        "email-settings"
+      ],
+      "parent": "email-settings"
+    },
+    {
+      "id": "pricing-overview",
+      "title": "Pricing Overview",
+      "subtitle": "Pricing Management \u2192 overview module",
+      "domain": "organisationSetup",
+      "kind": "sub",
+      "screens": [
+        "pricing-overview.png"
+      ],
+      "parents": [
+        "pricing-management"
+      ],
+      "parent": "pricing-management"
+    }
+  ],
+  "edges": [
+    {
+      "from": "admin_dashboard",
+      "to": "command_desk",
+      "label": "Open"
+    },
+    {
+      "from": "command_desk",
+      "to": "generate-invoices",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "employee-invoice",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "auto-invoices",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "enhanced-invoice",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "invoice-list",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "client-invoice-run",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "smart-invoicing",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "ndis-claiming",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "price-change-consents",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "client-list",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "add-client",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "sil-management",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "client-feedback",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "service-expectations",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "realtime-portal",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "client-pricing-review",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "schedule",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "smart-scheduling",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "view-assignments",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "assign-clients",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "holidays",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "employee-tracking",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "staff-onboarding",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "certification-audit",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "certification-requirements",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "training-management",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "compliance-management",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "compliance-automation",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "requests-dashboard",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "advanced-payroll",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "payroll-adjustments",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "payroll-export",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "payslips",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "employee-availability",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "superannuation-admin",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "employee-pay-rates",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "earnings",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "mileage",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "team-dashboard",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "expense-management",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "smart-expenses",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "scan-invoice",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "predictive-analytics",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "workforce-analytics",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "workforce-optimization",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "care-intelligence",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "financial-intelligence",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "bulk-actions",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "communication-hub",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "voice-assistant",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "organisation-details",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "bank-details",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "email-settings",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "payment-settings",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "pricing-management",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "businesses",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "add-business",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "note-templates",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "offline-sync",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "notification-settings",
+      "label": "Tile"
+    },
+    {
+      "from": "command_desk",
+      "to": "api-usage",
+      "label": "Tile"
+    },
+    {
+      "from": "invoice-list",
+      "to": "invoice-detail",
+      "label": "Drill-down"
+    },
+    {
+      "from": "sil-management",
+      "to": "sil-rosters",
+      "label": "Drill-down"
+    },
+    {
+      "from": "sil-management",
+      "to": "sil-agreements",
+      "label": "Drill-down"
+    },
+    {
+      "from": "service-expectations",
+      "to": "service-expectations-client",
+      "label": "Drill-down"
+    },
+    {
+      "from": "service-expectations",
+      "to": "service-expectations-editor",
+      "label": "Drill-down"
+    },
+    {
+      "from": "realtime-portal",
+      "to": "realtime-live-insights",
+      "label": "Drill-down"
+    },
+    {
+      "from": "realtime-portal",
+      "to": "realtime-appointment-timeline",
+      "label": "Drill-down"
+    },
+    {
+      "from": "realtime-portal",
+      "to": "realtime-messaging-audit",
+      "label": "Drill-down"
+    },
+    {
+      "from": "realtime-portal",
+      "to": "realtime-service-confirmation",
+      "label": "Drill-down"
+    },
+    {
+      "from": "realtime-portal",
+      "to": "realtime-family-access",
+      "label": "Drill-down"
+    },
+    {
+      "from": "smart-scheduling",
+      "to": "smart-scheduling-draft",
+      "label": "Drill-down"
+    },
+    {
+      "from": "schedule",
+      "to": "schedule-next-week",
+      "label": "Drill-down"
+    },
+    {
+      "from": "view-assignments",
+      "to": "view-assignments-details",
+      "label": "Drill-down"
+    },
+    {
+      "from": "employee-availability",
+      "to": "employee-availability-editor",
+      "label": "Drill-down"
+    },
+    {
+      "from": "superannuation-admin",
+      "to": "superannuation-editor",
+      "label": "Drill-down"
+    },
+    {
+      "from": "requests-dashboard",
+      "to": "requests-approved",
+      "label": "Drill-down"
+    },
+    {
+      "from": "advanced-payroll",
+      "to": "advanced-payroll-employee",
+      "label": "Drill-down"
+    },
+    {
+      "from": "organisation-details",
+      "to": "organisation-details-edit",
+      "label": "Drill-down"
+    },
+    {
+      "from": "email-settings",
+      "to": "email-settings-update",
+      "label": "Drill-down"
+    },
+    {
+      "from": "pricing-management",
+      "to": "pricing-overview",
+      "label": "Drill-down"
+    }
+  ]
+}

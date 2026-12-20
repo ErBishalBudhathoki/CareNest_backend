@@ -1,0 +1,242 @@
+[
+  {
+    "id": "invoice-detail",
+    "title": "Invoice Detail",
+    "subtitle": "Single invoice: line items, billing details, actions (mark paid, send, share, delete)",
+    "domain": "invoicingClaims",
+    "kind": "sub",
+    "parent": "invoice-list",
+    "screenshot": "invoice-detail.png",
+    "parents": [
+      "invoice-list"
+    ]
+  },
+  {
+    "id": "sil-rosters",
+    "title": "SIL Rosters",
+    "subtitle": "SIL Management \u2192 Rosters tab: weekly property roster with staff-ratio compliance",
+    "domain": "careClients",
+    "kind": "sub",
+    "parent": "sil-management",
+    "screenshot": "sil-rosters.png",
+    "parents": [
+      "sil-management"
+    ]
+  },
+  {
+    "id": "sil-agreements",
+    "title": "SIL Service Agreements",
+    "subtitle": "SIL Management \u2192 Agreements tab: participant service agreements and clause library",
+    "domain": "careClients",
+    "kind": "sub",
+    "parent": "sil-management",
+    "screenshot": "sil-agreements.png",
+    "parents": [
+      "sil-management"
+    ]
+  },
+  {
+    "id": "service-expectations-client",
+    "title": "Client Service Expectations",
+    "subtitle": "Service Expectations \u2192 client: recurring support patterns (NDIS item, days, times, preferred employees)",
+    "domain": "careClients",
+    "kind": "sub",
+    "parent": "service-expectations",
+    "screenshot": "service-expectations-client.png",
+    "parents": [
+      "service-expectations"
+    ]
+  },
+  {
+    "id": "service-expectations-editor",
+    "title": "Service Expectation Editor",
+    "subtitle": "Add or edit a recurring expected service (NDIS item picker, days, times, frequency)",
+    "domain": "careClients",
+    "kind": "sub",
+    "parent": "service-expectations",
+    "screenshot": "service-expectations-editor.png",
+    "parents": [
+      "service-expectations"
+    ]
+  },
+  {
+    "id": "realtime-live-insights",
+    "title": "Live Insights",
+    "subtitle": "Real-Time Portal \u2192 Live Insights: worker location map with REST polling (LIVE when a shift is tracked)",
+    "domain": "careClients",
+    "kind": "sub",
+    "parent": "realtime-portal",
+    "screenshot": "realtime-live-insights.png",
+    "parents": [
+      "realtime-portal"
+    ]
+  },
+  {
+    "id": "realtime-appointment-timeline",
+    "title": "Appointment Timeline",
+    "subtitle": "Real-Time Portal \u2192 Appointment Timeline: chronological service ledger with audit details",
+    "domain": "careClients",
+    "kind": "sub",
+    "parent": "realtime-portal",
+    "screenshot": "realtime-appointment-timeline.png",
+    "parents": [
+      "realtime-portal"
+    ]
+  },
+  {
+    "id": "realtime-messaging-audit",
+    "title": "Secure Messaging Ledger",
+    "subtitle": "Real-Time Portal \u2192 Secure Messaging: audited conversation threads and transcripts",
+    "domain": "careClients",
+    "kind": "sub",
+    "parent": "realtime-portal",
+    "screenshot": "realtime-messaging-audit.png",
+    "parents": [
+      "realtime-portal"
+    ]
+  },
+  {
+    "id": "realtime-service-confirmation",
+    "title": "Service Confirmation Ledger",
+    "subtitle": "Real-Time Portal \u2192 Service Confirmation: completed shifts awaiting client confirmation",
+    "domain": "careClients",
+    "kind": "sub",
+    "parent": "realtime-portal",
+    "screenshot": "realtime-service-confirmation.png",
+    "parents": [
+      "realtime-portal"
+    ]
+  },
+  {
+    "id": "realtime-family-access",
+    "title": "Family Administration",
+    "subtitle": "Real-Time Portal \u2192 Family Access: family member permissions and audit",
+    "domain": "careClients",
+    "kind": "sub",
+    "parent": "realtime-portal",
+    "screenshot": "realtime-family-access.png",
+    "parents": [
+      "realtime-portal"
+    ]
+  },
+  {
+    "id": "smart-scheduling-draft",
+    "title": "Smart Scheduling Draft",
+    "subtitle": "Generated draft schedule: proposed employees with match score and factors, approve/discard",
+    "domain": "rosteringShifts",
+    "kind": "sub",
+    "parent": "smart-scheduling",
+    "screenshot": "smart-scheduling-draft.png",
+    "parents": [
+      "smart-scheduling"
+    ]
+  },
+  {
+    "id": "schedule-next-week",
+    "title": "Schedule \u2014 Next Week",
+    "subtitle": "Schedule \u2192 next week: approved shifts across the roster week",
+    "domain": "rosteringShifts",
+    "kind": "sub",
+    "parent": "schedule",
+    "screenshot": "schedule-next-week.png",
+    "parents": [
+      "schedule"
+    ]
+  },
+  {
+    "id": "view-assignments-details",
+    "title": "Assignment Details",
+    "subtitle": "View Assignments \u2192 assignment: shift list and details per employee-client pair",
+    "domain": "rosteringShifts",
+    "kind": "sub",
+    "parent": "view-assignments",
+    "screenshot": "view-assignments-details.png",
+    "parents": [
+      "view-assignments"
+    ]
+  },
+  {
+    "id": "employee-availability-editor",
+    "title": "Availability Editor",
+    "subtitle": "Employee Availability \u2192 employee: weekly windows, date exceptions, max weekly hours",
+    "domain": "peoplePayroll",
+    "kind": "sub",
+    "parent": "employee-availability",
+    "screenshot": "employee-availability-editor.png",
+    "parents": [
+      "employee-availability"
+    ]
+  },
+  {
+    "id": "superannuation-editor",
+    "title": "Superannuation Editor",
+    "subtitle": "Superannuation \u2192 employee: fund details form used on payslips",
+    "domain": "peoplePayroll",
+    "kind": "sub",
+    "parent": "superannuation-admin",
+    "screenshot": "superannuation-editor.png",
+    "parents": [
+      "superannuation-admin"
+    ]
+  },
+  {
+    "id": "requests-approved",
+    "title": "Requests \u2014 Approved",
+    "subtitle": "Requests \u2192 Approved tab: approved leave and shift requests",
+    "domain": "peoplePayroll",
+    "kind": "sub",
+    "parent": "requests-dashboard",
+    "screenshot": "requests-approved.png",
+    "parents": [
+      "requests-dashboard"
+    ]
+  },
+  {
+    "id": "advanced-payroll-employee",
+    "title": "Advanced Payroll \u2014 Employee",
+    "subtitle": "Advanced Payroll \u2192 employee run selection",
+    "domain": "peoplePayroll",
+    "kind": "sub",
+    "parent": "advanced-payroll",
+    "screenshot": "advanced-payroll-employee.png",
+    "parents": [
+      "advanced-payroll"
+    ]
+  },
+  {
+    "id": "organisation-details-edit",
+    "title": "Edit Organisation",
+    "subtitle": "Organisation Details \u2192 edit: profile, contact, banking, NDIS registration",
+    "domain": "organisationSetup",
+    "kind": "sub",
+    "parent": "organisation-details",
+    "screenshot": "organisation-details-edit.png",
+    "parents": [
+      "organisation-details"
+    ]
+  },
+  {
+    "id": "email-settings-update",
+    "title": "Email Settings \u2014 Update",
+    "subtitle": "Email Settings \u2192 update form: business name, Gmail address, app password",
+    "domain": "organisationSetup",
+    "kind": "sub",
+    "parent": "email-settings",
+    "screenshot": "email-settings-update.png",
+    "parents": [
+      "email-settings"
+    ]
+  },
+  {
+    "id": "pricing-overview",
+    "title": "Pricing Overview",
+    "subtitle": "Pricing Management \u2192 overview module",
+    "domain": "organisationSetup",
+    "kind": "sub",
+    "parent": "pricing-management",
+    "screenshot": "pricing-overview.png",
+    "parents": [
+      "pricing-management"
+    ]
+  }
+]

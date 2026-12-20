@@ -1,0 +1,182 @@
+flowchart LR
+  subgraph home["Entry"]
+    admin_dashboard["Admin Dashboard"]
+    command_desk["Command Desk"]
+  end
+  subgraph invoicingClaims["Invoicing & Claims"]
+    generate_invoices["Generate Invoices"]
+    employee_invoice["Employee Invoice"]
+    auto_invoices["Auto Invoices"]
+    enhanced_invoice["Enhanced Invoice"]
+    invoice_list["Invoice List"]
+    client_invoice_run["Client Invoice Run"]
+    smart_invoicing["Smart Invoicing"]
+    ndis_claiming["NDIS Claiming"]
+    price_change_consents["Price Change Consents"]
+    invoice_detail["Invoice Detail"]
+  end
+  subgraph careClients["Care & Clients"]
+    client_list["Client List"]
+    add_client["Add Client"]
+    sil_management["SIL Management"]
+    client_feedback["Client Feedback"]
+    service_expectations["Service Expectations"]
+    realtime_portal["Real-Time Portal"]
+    client_pricing_review["Client Pricing Review"]
+    sil_rosters["SIL Rosters"]
+    sil_agreements["SIL Service Agreements"]
+    service_expectations_client["Client Service Expectations"]
+    service_expectations_editor["Service Expectation Editor"]
+    realtime_live_insights["Live Insights"]
+    realtime_appointment_timeline["Appointment Timeline"]
+    realtime_messaging_audit["Secure Messaging Ledger"]
+    realtime_service_confirmation["Service Confirmation Ledger"]
+    realtime_family_access["Family Administration"]
+  end
+  subgraph rosteringShifts["Rostering & Shifts"]
+    schedule["Schedule"]
+    smart_scheduling["Smart Scheduling"]
+    view_assignments["View Assignments"]
+    assign_clients["Assign Clients"]
+    holidays["Holidays"]
+    employee_tracking["Employee Tracking"]
+    smart_scheduling_draft["Smart Scheduling Draft"]
+    schedule_next_week["Schedule — Next Week"]
+    view_assignments_details["Assignment Details"]
+  end
+  subgraph peoplePayroll["People & Payroll"]
+    staff_onboarding["Staff Onboarding"]
+    certification_audit["Certification Audit"]
+    certification_requirements["Certification Requirements"]
+    training_management["Training Management"]
+    compliance_management["Compliance Checklists"]
+    compliance_automation["Compliance Automation"]
+    requests_dashboard["Requests"]
+    advanced_payroll["Advanced Payroll"]
+    payroll_adjustments["Payroll Adjustments"]
+    payroll_export["Payroll Export"]
+    payslips["Payslips"]
+    employee_availability["Employee Availability"]
+    superannuation_admin["Superannuation"]
+    employee_pay_rates["Employee Pay Rates"]
+    earnings["Earnings Dashboard"]
+    mileage["Mileage"]
+    team_dashboard["Team Dashboard"]
+    employee_availability_editor["Availability Editor"]
+    superannuation_editor["Superannuation Editor"]
+    requests_approved["Requests — Approved"]
+    advanced_payroll_employee["Advanced Payroll — Employee"]
+  end
+  subgraph expenses["Expenses"]
+    expense_management["Expense Management"]
+    smart_expenses["Smart Expenses"]
+    scan_invoice["Scan Invoice"]
+  end
+  subgraph intelligenceAnalytics["Intelligence & Analytics"]
+    predictive_analytics["Predictive Analytics"]
+    workforce_analytics["Workforce Analytics"]
+    workforce_optimization["Workforce Optimization"]
+    care_intelligence["Care Intelligence"]
+    financial_intelligence["Financial Intelligence"]
+    bulk_actions["Bulk Actions"]
+    communication_hub["Communication Hub"]
+    voice_assistant["Voice Assistant"]
+  end
+  subgraph organisationSetup["Organisation Setup"]
+    organisation_details["Organisation Details"]
+    bank_details["Bank Details"]
+    email_settings["Email Settings"]
+    payment_settings["Payment Settings"]
+    pricing_management["Pricing Management"]
+    businesses["Businesses"]
+    add_business["Add Business"]
+    note_templates["Note Templates"]
+    offline_sync["Offline Sync"]
+    notification_settings["Notification Settings"]
+    api_usage["API Usage Dashboard"]
+    organisation_details_edit["Edit Organisation"]
+    email_settings_update["Email Settings — Update"]
+    pricing_overview["Pricing Overview"]
+  end
+  admin_dashboard --> command_desk
+  command_desk --> generate_invoices
+  command_desk --> employee_invoice
+  command_desk --> auto_invoices
+  command_desk --> enhanced_invoice
+  command_desk --> invoice_list
+  command_desk --> client_invoice_run
+  command_desk --> smart_invoicing
+  command_desk --> ndis_claiming
+  command_desk --> price_change_consents
+  command_desk --> client_list
+  command_desk --> add_client
+  command_desk --> sil_management
+  command_desk --> client_feedback
+  command_desk --> service_expectations
+  command_desk --> realtime_portal
+  command_desk --> client_pricing_review
+  command_desk --> schedule
+  command_desk --> smart_scheduling
+  command_desk --> view_assignments
+  command_desk --> assign_clients
+  command_desk --> holidays
+  command_desk --> employee_tracking
+  command_desk --> staff_onboarding
+  command_desk --> certification_audit
+  command_desk --> certification_requirements
+  command_desk --> training_management
+  command_desk --> compliance_management
+  command_desk --> compliance_automation
+  command_desk --> requests_dashboard
+  command_desk --> advanced_payroll
+  command_desk --> payroll_adjustments
+  command_desk --> payroll_export
+  command_desk --> payslips
+  command_desk --> employee_availability
+  command_desk --> superannuation_admin
+  command_desk --> employee_pay_rates
+  command_desk --> earnings
+  command_desk --> mileage
+  command_desk --> team_dashboard
+  command_desk --> expense_management
+  command_desk --> smart_expenses
+  command_desk --> scan_invoice
+  command_desk --> predictive_analytics
+  command_desk --> workforce_analytics
+  command_desk --> workforce_optimization
+  command_desk --> care_intelligence
+  command_desk --> financial_intelligence
+  command_desk --> bulk_actions
+  command_desk --> communication_hub
+  command_desk --> voice_assistant
+  command_desk --> organisation_details
+  command_desk --> bank_details
+  command_desk --> email_settings
+  command_desk --> payment_settings
+  command_desk --> pricing_management
+  command_desk --> businesses
+  command_desk --> add_business
+  command_desk --> note_templates
+  command_desk --> offline_sync
+  command_desk --> notification_settings
+  command_desk --> api_usage
+  invoice_list --> invoice_detail
+  sil_management --> sil_rosters
+  sil_management --> sil_agreements
+  service_expectations --> service_expectations_client
+  service_expectations --> service_expectations_editor
+  realtime_portal --> realtime_live_insights
+  realtime_portal --> realtime_appointment_timeline
+  realtime_portal --> realtime_messaging_audit
+  realtime_portal --> realtime_service_confirmation
+  realtime_portal --> realtime_family_access
+  smart_scheduling --> smart_scheduling_draft
+  schedule --> schedule_next_week
+  view_assignments --> view_assignments_details
+  employee_availability --> employee_availability_editor
+  superannuation_admin --> superannuation_editor
+  requests_dashboard --> requests_approved
+  advanced_payroll --> advanced_payroll_employee
+  organisation_details --> organisation_details_edit
+  email_settings --> email_settings_update
+  pricing_management --> pricing_overview
