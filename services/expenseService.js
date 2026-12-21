@@ -33,7 +33,10 @@ async function createExpense(expenseData) {
       isReimbursable = true,
       requiresApproval = false,
       userEmail,
-      notes
+      notes,
+      isRecurring = false,
+      recurringFrequency = null,
+      recurringTemplateId = null
     } = expenseData;
 
     // Validation
@@ -84,6 +87,9 @@ async function createExpense(expenseData) {
       status: 'submitted',
       version: 1,
       notes: notes || null,
+      isRecurring: Boolean(isRecurring),
+      recurringFrequency: recurringFrequency || null,
+      recurringTemplateId: recurringTemplateId || null,
       auditTrail: [{
         action: 'created',
         performedBy: userEmail,
@@ -203,6 +209,7 @@ async function getOrganizationExpenses(organizationId, options = {}) {
       status,
       approvalStatus,
       isReimbursable,
+      hasReceipt,
       submittedBy,
       startDate,
       endDate,
@@ -248,6 +255,26 @@ async function getOrganizationExpenses(organizationId, options = {}) {
     
     if (submittedBy) {
       query.submittedBy = toSafeString(submittedBy);
+    }
+
+    if (hasReceipt === 'true' || hasReceipt === true) {
+      query.$and = query.$and || [];
+      query.$and.push({
+        $or: [
+          { receiptUrl: { $nin: [null, ''] } },
+          { receiptFiles: { $exists: true, $ne: null, $not: { $size: 0 } } },
+          { receiptPhotos: { $exists: true, $ne: null, $not: { $size: 0 } } }
+        ]
+      });
+    } else if (hasReceipt === 'false' || hasReceipt === false) {
+      query.$and = query.$and || [];
+      query.$and.push({
+        $and: [
+          { $or: [{ receiptUrl: { $in: [null, ''] } }, { receiptUrl: { $exists: false } }] },
+          { $or: [{ receiptFiles: { $exists: false } }, { receiptFiles: null }, { receiptFiles: { $size: 0 } }] },
+          { $or: [{ receiptPhotos: { $exists: false } }, { receiptPhotos: null }, { receiptPhotos: { $size: 0 } }] }
+        ]
+      });
     }
     
     // Date range filter
@@ -315,6 +342,41 @@ async function getOrganizationExpenses(organizationId, options = {}) {
             $sum: {
               $cond: [{ $eq: ['$approvalStatus', 'pending'] }, '$amount', 0]
             }
+          },
+          approvedAmount: {
+            $sum: {
+              $cond: [{ $eq: ['$approvalStatus', 'approved'] }, '$amount', 0]
+            }
+          },
+          rejectedAmount: {
+            $sum: {
+              $cond: [{ $eq: ['$approvalStatus', 'rejected'] }, '$amount', 0]
+            }
+          },
+          totalCount: { $sum: 1 },
+          pendingCount: {
+            $sum: { $cond: [{ $eq: ['$approvalStatus', 'pending'] }, 1, 0] }
+          },
+          approvedCount: {
+            $sum: { $cond: [{ $eq: ['$approvalStatus', 'approved'] }, 1, 0] }
+          },
+          rejectedCount: {
+            $sum: { $cond: [{ $eq: ['$approvalStatus', 'rejected'] }, 1, 0] }
+          },
+          withReceiptsCount: {
+            $sum: {
+              $cond: [
+                {
+                  $or: [
+                    { $and: [{ $ne: ['$receiptUrl', null] }, { $ne: ['$receiptUrl', ''] }] },
+                    { $and: [{ $isArray: '$receiptFiles' }, { $gt: [{ $size: { $ifNull: ['$receiptFiles', []] } }, 0] }] },
+                    { $and: [{ $isArray: '$receiptPhotos' }, { $gt: [{ $size: { $ifNull: ['$receiptPhotos', []] } }, 0] }] }
+                  ]
+                },
+                1,
+                0
+              ]
+            }
           }
         }
       }
@@ -325,8 +387,17 @@ async function getOrganizationExpenses(organizationId, options = {}) {
       totalAmount: 0,
       averageAmount: 0,
       reimbursableAmount: 0,
-      pendingApprovalAmount: 0
+      pendingApprovalAmount: 0,
+      approvedAmount: 0,
+      rejectedAmount: 0,
+      totalCount: 0,
+      pendingCount: 0,
+      approvedCount: 0,
+      rejectedCount: 0,
+      withReceiptsCount: 0
     };
+    delete summary._id;
+    summary.missingReceiptsCount = Math.max(0, (summary.totalCount || 0) - (summary.withReceiptsCount || 0));
 
     return {
       statusCode: 200,
@@ -896,13 +967,300 @@ async function bulkImportExpenses(importData) {
   }
 }
 
+/**
+ * Dashboard analytics for expense management.
+ *
+ * Role scoping is enforced by the caller through `options.submittedBy`
+ * (employees only see their own expenses; admins omit it for org-wide data).
+ * `options.includePeople` controls whether top submitters / client allocation
+ * are returned (admin only).
+ */
+async function getExpenseAnalytics(organizationId, options = {}) {
+  const {
+    startDate,
+    endDate,
+    submittedBy,
+    category,
+    trendMonths = 6,
+    includePeople = true
+  } = options;
+
+  const { toSafeString } = require('../utils/security');
+  const orgId = toSafeString(organizationId);
+  const baseQuery = { organizationId: orgId, isActive: true };
+  if (submittedBy) baseQuery.submittedBy = toSafeString(submittedBy);
+
+  const periodQuery = { ...baseQuery };
+  if (startDate || endDate) {
+    periodQuery.expenseDate = {};
+    if (startDate) periodQuery.expenseDate.$gte = new Date(startDate);
+    if (endDate) periodQuery.expenseDate.$lte = new Date(endDate);
+  }
+  if (category) periodQuery.category = toSafeString(category);
+
+  const hasReceiptExpr = {
+    $or: [
+      { $and: [{ $ne: ['$receiptUrl', null] }, { $ne: ['$receiptUrl', ''] }] },
+      { $and: [{ $isArray: '$receiptFiles' }, { $gt: [{ $size: { $ifNull: ['$receiptFiles', []] } }, 0] }] },
+      { $and: [{ $isArray: '$receiptPhotos' }, { $gt: [{ $size: { $ifNull: ['$receiptPhotos', []] } }, 0] }] }
+    ]
+  };
+
+  const [summaryRows, categoryRows, submitterRows, clientRows, oldestPending] = await Promise.all([
+    Expense.aggregate([
+      { $match: periodQuery },
+      {
+        $group: {
+          _id: null,
+          totalAmount: { $sum: '$amount' },
+          averageAmount: { $avg: '$amount' },
+          reimbursableAmount: { $sum: { $cond: [{ $eq: ['$isReimbursable', true] }, '$amount', 0] } },
+          approvedAmount: { $sum: { $cond: [{ $eq: ['$approvalStatus', 'approved'] }, '$amount', 0] } },
+          pendingAmount: { $sum: { $cond: [{ $eq: ['$approvalStatus', 'pending'] }, '$amount', 0] } },
+          rejectedAmount: { $sum: { $cond: [{ $eq: ['$approvalStatus', 'rejected'] }, '$amount', 0] } },
+          totalCount: { $sum: 1 },
+          approvedCount: { $sum: { $cond: [{ $eq: ['$approvalStatus', 'approved'] }, 1, 0] } },
+          pendingCount: { $sum: { $cond: [{ $eq: ['$approvalStatus', 'pending'] }, 1, 0] } },
+          rejectedCount: { $sum: { $cond: [{ $eq: ['$approvalStatus', 'rejected'] }, 1, 0] } },
+          withReceiptsCount: { $sum: { $cond: [hasReceiptExpr, 1, 0] } },
+          recurringCount: { $sum: { $cond: [{ $eq: ['$isRecurring', true] }, 1, 0] } }
+        }
+      }
+    ]),
+    Expense.aggregate([
+      { $match: periodQuery },
+      { $group: { _id: '$category', amount: { $sum: '$amount' }, count: { $sum: 1 } } },
+      { $sort: { amount: -1 } }
+    ]),
+    includePeople
+      ? Expense.aggregate([
+          { $match: periodQuery },
+          { $group: { _id: '$submittedBy', amount: { $sum: '$amount' }, count: { $sum: 1 } } },
+          { $sort: { amount: -1 } },
+          { $limit: 5 }
+        ])
+      : Promise.resolve([]),
+    includePeople
+      ? Expense.aggregate([
+          { $match: { ...periodQuery, clientId: { $nin: [null, ''] } } },
+          { $group: { _id: '$clientId', amount: { $sum: '$amount' }, count: { $sum: 1 } } },
+          { $sort: { amount: -1 } },
+          { $limit: 5 }
+        ])
+      : Promise.resolve([]),
+    Expense.findOne({ ...periodQuery, approvalStatus: 'pending' })
+      .sort({ expenseDate: 1, createdAt: 1 })
+      .select('description amount submittedBy expenseDate createdAt category')
+      .lean()
+  ]);
+
+  const summary = summaryRows[0] || {
+    totalAmount: 0, averageAmount: 0, reimbursableAmount: 0,
+    approvedAmount: 0, pendingAmount: 0, rejectedAmount: 0,
+    totalCount: 0, approvedCount: 0, pendingCount: 0, rejectedCount: 0,
+    withReceiptsCount: 0, recurringCount: 0
+  };
+  delete summary._id;
+  summary.missingReceiptsCount = Math.max(0, (summary.totalCount || 0) - (summary.withReceiptsCount || 0));
+
+  // Monthly trend for the last N months ending at the period end (or now).
+  const months = Math.max(1, Math.min(24, parseInt(trendMonths, 10) || 6));
+  const end = endDate ? new Date(endDate) : new Date();
+  const trendStart = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - (months - 1), 1));
+  const trendRows = await Expense.aggregate([
+    { $match: { ...baseQuery, expenseDate: { $gte: trendStart } } },
+    {
+      $group: {
+        _id: { $dateToString: { format: '%Y-%m', date: '$expenseDate' } },
+        amount: { $sum: '$amount' },
+        count: { $sum: 1 }
+      }
+    },
+    { $sort: { _id: 1 } }
+  ]);
+  const trendByMonth = new Map(trendRows.map((r) => [r._id, r]));
+  const trend = [];
+  for (let i = 0; i < months; i += 1) {
+    const d = new Date(Date.UTC(trendStart.getUTCFullYear(), trendStart.getUTCMonth() + i, 1));
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    const row = trendByMonth.get(key);
+    trend.push({ month: key, amount: row ? row.amount : 0, count: row ? row.count : 0 });
+  }
+
+  // Resolve client names for the client allocation breakdown.
+  let clients = [];
+  if (clientRows.length > 0) {
+    const Client = require('../models/Client');
+    const ids = clientRows.map((c) => c._id).filter((id) => mongoose.Types.ObjectId.isValid(id));
+    const docs = ids.length
+      ? await Client.find({ _id: { $in: ids } })
+          .select('clientFirstName clientLastName clientEmail')
+          .lean()
+      : [];
+    const nameById = new Map(
+      docs.map((c) => [
+        c._id.toString(),
+        `${c.clientFirstName || ''} ${c.clientLastName || ''}`.trim() || c.clientEmail || 'Client'
+      ])
+    );
+    clients = clientRows.map((c) => ({
+      clientId: c._id,
+      clientName: nameById.get(String(c._id)) || 'Unknown client',
+      amount: c.amount,
+      count: c.count
+    }));
+  }
+
+  // Recurring templates overview.
+  let recurring = { active: 0, paused: 0, monthlyAmount: 0, nextRunDate: null };
+  try {
+    const RecurringExpense = require('../models/RecurringExpense');
+    const templates = await RecurringExpense.find({ organizationId: orgId }).lean();
+    const factor = { daily: 30, weekly: 52 / 12, biweekly: 26 / 12, monthly: 1, quarterly: 1 / 3, yearly: 1 / 12 };
+    const scoped = submittedBy
+      ? templates.filter((t) => String(t.submittedBy || '').toLowerCase() === String(submittedBy).toLowerCase())
+      : templates;
+    recurring.active = scoped.filter((t) => t.status === 'active').length;
+    recurring.paused = scoped.filter((t) => t.status === 'paused').length;
+    recurring.monthlyAmount = scoped
+      .filter((t) => t.status === 'active')
+      .reduce((sum, t) => sum + (Number(t.amount) || 0) * (factor[t.frequency] || 1), 0);
+    const nextDates = scoped
+      .filter((t) => t.status === 'active' && t.nextRunDate)
+      .map((t) => new Date(t.nextRunDate).getTime());
+    recurring.nextRunDate = nextDates.length ? new Date(Math.min(...nextDates)).toISOString() : null;
+  } catch (e) {
+    logger.warn('Recurring expense overview failed', { error: e.message, organizationId: orgId });
+  }
+
+  return {
+    statusCode: 200,
+    success: true,
+    data: {
+      period: {
+        startDate: startDate || null,
+        endDate: endDate || null
+      },
+      scope: submittedBy ? 'self' : 'organization',
+      summary,
+      categories: categoryRows.map((r) => ({ category: r._id || 'Other', amount: r.amount, count: r.count })),
+      trend,
+      topSubmitters: submitterRows.map((r) => ({ email: r._id || 'unknown', amount: r.amount, count: r.count })),
+      clients,
+      approvals: {
+        pendingCount: summary.pendingCount,
+        pendingAmount: summary.pendingAmount,
+        oldestPending: oldestPending
+          ? {
+              id: oldestPending._id.toString(),
+              description: oldestPending.description,
+              amount: oldestPending.amount,
+              submittedBy: oldestPending.submittedBy,
+              category: oldestPending.category,
+              expenseDate: oldestPending.expenseDate,
+              createdAt: oldestPending.createdAt
+            }
+          : null
+      },
+      recurring
+    }
+  };
+}
+
+/**
+ * Export the filtered expense list as CSV (JSON-wrapped so the app can save
+ * and share the file). Role scoping uses `options.submittedBy` like the list.
+ */
+async function exportExpensesCsv(organizationId, options = {}) {
+  const { submittedBy, category, status, approvalStatus, startDate, endDate, search, hasReceipt } = options;
+  const { toSafeString } = require('../utils/security');
+  const query = { organizationId: toSafeString(organizationId), isActive: true };
+  if (submittedBy) query.submittedBy = toSafeString(submittedBy);
+  if (category) query.category = toSafeString(category);
+  if (status) query.status = toSafeString(status);
+  if (approvalStatus) query.approvalStatus = toSafeString(approvalStatus);
+  if (startDate || endDate) {
+    query.expenseDate = {};
+    if (startDate) query.expenseDate.$gte = new Date(startDate);
+    if (endDate) query.expenseDate.$lte = new Date(endDate);
+  }
+  if (search) {
+    const escaped = toSafeString(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    query.$or = [
+      { description: { $regex: escaped, $options: 'i' } },
+      { supportItemName: { $regex: escaped, $options: 'i' } },
+      { notes: { $regex: escaped, $options: 'i' } }
+    ];
+  }
+  if (hasReceipt === 'true' || hasReceipt === true) {
+    query.$and = query.$and || [];
+    query.$and.push({
+      $or: [
+        { receiptUrl: { $nin: [null, ''] } },
+        { receiptFiles: { $exists: true, $ne: null, $not: { $size: 0 } } }
+      ]
+    });
+  }
+
+  const expenses = await Expense.find(query).sort({ expenseDate: -1 }).limit(5000).lean();
+  const Client = require('../models/Client');
+  const clientIds = [...new Set(expenses.map((e) => e.clientId).filter((id) => id && mongoose.Types.ObjectId.isValid(id)))];
+  const clientDocs = clientIds.length
+    ? await Client.find({ _id: { $in: clientIds } }).select('clientFirstName clientLastName clientEmail').lean()
+    : [];
+  const clientName = new Map(
+    clientDocs.map((c) => [
+      c._id.toString(),
+      `${c.clientFirstName || ''} ${c.clientLastName || ''}`.trim() || c.clientEmail || ''
+    ])
+  );
+
+  const esc = (v) => {
+    const str = v === null || v === undefined ? '' : String(v);
+    return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+  };
+  const header = [
+    'Date', 'Description', 'Category', 'Subcategory', 'Support Item Number', 'Support Item Name',
+    'Client', 'Amount (AUD)', 'Status', 'Reimbursable', 'Recurring', 'Submitted By', 'Approved By',
+    'Receipt Attached', 'Notes'
+  ];
+  const lines = [header.join(',')];
+  for (const e of expenses) {
+    const hasReceipt = Boolean(
+      (e.receiptUrl && String(e.receiptUrl).trim()) ||
+      (Array.isArray(e.receiptFiles) && e.receiptFiles.length) ||
+      (Array.isArray(e.receiptPhotos) && e.receiptPhotos.length)
+    );
+    lines.push([
+      e.expenseDate ? new Date(e.expenseDate).toISOString().slice(0, 10) : '',
+      e.description, e.category, e.subcategory, e.supportItemNumber, e.supportItemName,
+      e.clientId ? clientName.get(String(e.clientId)) || '' : '',
+      Number(e.amount || 0).toFixed(2), e.approvalStatus, e.isReimbursable ? 'Yes' : 'No',
+      e.isRecurring ? 'Yes' : 'No', e.submittedBy, e.approvedBy || '', hasReceipt ? 'Yes' : 'No',
+      e.notes || ''
+    ].map(esc).join(','));
+  }
+  const stamp = new Date().toISOString().slice(0, 10);
+  return {
+    statusCode: 200,
+    success: true,
+    filename: `expenses-${stamp}.csv`,
+    contentType: 'text/csv',
+    rowCount: expenses.length,
+    csv: lines.join('\n')
+  };
+}
+
 module.exports = {
   createExpense,
   getExpenseCategories,
   getOrganizationExpenses,
+  getExpenseAnalytics,
+  exportExpensesCsv,
   getExpenseById,
   updateExpense,
   deleteExpense,
   updateExpenseApproval,
   bulkImportExpenses
 };
+

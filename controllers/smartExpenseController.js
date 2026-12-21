@@ -13,7 +13,7 @@ class SmartExpenseController {
    */
   async scanReceipt(req, res) {
     try {
-      const { imageBase64 } = req.body;
+      const { imageBase64, mimeType } = req.body;
       
       if (!imageBase64) {
         return res.status(400).json({
@@ -22,7 +22,7 @@ class SmartExpenseController {
         });
       }
       
-      const result = await smartExpenseService.scanReceipt(imageBase64);
+      const result = await smartExpenseService.scanReceipt(imageBase64, mimeType || 'image/jpeg');
       
       if (result.success) {
         return res.status(200).json(result);
@@ -112,7 +112,7 @@ class SmartExpenseController {
    */
   async detectDuplicateReceipt(req, res) {
     try {
-      const { receiptHash } = req.body;
+      const { receiptHash, organizationId } = req.body;
       
       if (!receiptHash) {
         return res.status(400).json({
@@ -121,7 +121,12 @@ class SmartExpenseController {
         });
       }
       
-      const result = await smartExpenseService.detectDuplicateReceipts(receiptHash);
+      const orgId =
+        organizationId ||
+        req.headers['x-organization-id'] ||
+        req.user?.organizationId ||
+        null;
+      const result = await smartExpenseService.detectDuplicateReceipts(receiptHash, orgId);
       
       if (result.success) {
         return res.status(200).json(result);

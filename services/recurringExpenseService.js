@@ -1,727 +1,429 @@
 /**
  * Recurring Expense Automation Service
- * Handles automated creation and management of recurring expenses
- * Supports multiple frequencies: daily, weekly, monthly, yearly
+ *
+ * Backed by the RecurringExpense model (collection `recurring_expenses`).
+ * Templates describe a repeating expense; `processRecurringExpenses` turns due
+ * templates into real Expense records (pending approval when the template
+ * requires it, approved otherwise) and advances the schedule.
  */
 
-const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
-const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '.env') });
-const { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } = require('./auditService');
+const mongoose = require('mongoose');
+const RecurringExpense = require('../models/RecurringExpense');
+const Expense = require('../models/Expense');
 const logger = require('../config/logger');
 
-const uri = process.env.MONGODB_URI;
+const FREQUENCIES = ['daily', 'weekly', 'biweekly', 'monthly', 'quarterly', 'yearly'];
+const MONTHLY_FACTOR = {
+  daily: 30,
+  weekly: 52 / 12,
+  biweekly: 26 / 12,
+  monthly: 1,
+  quarterly: 1 / 3,
+  yearly: 1 / 12,
+};
 
-/**
- * Calculate next occurrence date based on frequency and interval
- * @param {Date} currentDate - Current occurrence date
- * @param {string} frequency - 'daily', 'weekly', 'monthly', 'yearly'
- * @param {number} interval - Interval multiplier (e.g., every 2 weeks)
- * @returns {Date} Next occurrence date
- */
-function calculateNextOccurrence(currentDate, frequency, interval = 1) {
-  const nextDate = new Date(currentDate);
-  
-  switch (frequency) {
-    case 'daily':
-      nextDate.setDate(nextDate.getDate() + interval);
-      break;
-    case 'weekly':
-      nextDate.setDate(nextDate.getDate() + (7 * interval));
-      break;
-    case 'monthly':
-      nextDate.setMonth(nextDate.getMonth() + interval);
-      break;
-    case 'yearly':
-      nextDate.setFullYear(nextDate.getFullYear() + interval);
-      break;
-    default:
-      throw new Error(`Unsupported frequency: ${frequency}`);
-  }
-  
-  return nextDate;
+function normalizeFrequency(frequency) {
+  const f = String(frequency || '').trim().toLowerCase();
+  if (f === 'annually' || f === 'annual') return 'yearly';
+  return f;
 }
 
 /**
- * Check if a recurring expense should be created
- * @param {Object} recurringExpense - Recurring expense template
- * @returns {boolean} Whether to create the expense
+ * Next run date after `currentDate` for the given frequency.
  */
-function shouldCreateRecurringExpense(recurringExpense) {
-  const now = new Date();
-  const nextOccurrence = new Date(recurringExpense.recurringConfig.nextOccurrence);
-  
-  // Check if it's time to create the expense
-  if (nextOccurrence > now) {
-    return false;
-  }
-  
-  // Check if we've reached the end date
-  if (recurringExpense.recurringConfig.endDate) {
-    const endDate = new Date(recurringExpense.recurringConfig.endDate);
-    if (now > endDate) {
-      return false;
+function calculateNextRunDate(currentDate, frequency) {
+  const d = new Date(currentDate);
+  const f = normalizeFrequency(frequency);
+  switch (f) {
+    case 'daily':
+      d.setDate(d.getDate() + 1);
+      return d;
+    case 'weekly':
+      d.setDate(d.getDate() + 7);
+      return d;
+    case 'biweekly':
+      d.setDate(d.getDate() + 14);
+      return d;
+    case 'monthly': {
+      const day = d.getDate();
+      d.setDate(1);
+      d.setMonth(d.getMonth() + 1);
+      const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      d.setDate(Math.min(day, lastDay));
+      return d;
     }
-  }
-  
-  // Check if we've reached max occurrences
-  if (recurringExpense.recurringConfig.maxOccurrences) {
-    const currentCount = recurringExpense.recurringConfig.currentOccurrence || 0;
-    if (currentCount >= recurringExpense.recurringConfig.maxOccurrences) {
-      return false;
+    case 'quarterly': {
+      const day = d.getDate();
+      d.setDate(1);
+      d.setMonth(d.getMonth() + 3);
+      const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      d.setDate(Math.min(day, lastDay));
+      return d;
     }
+    case 'yearly': {
+      const day = d.getDate();
+      d.setDate(1);
+      d.setFullYear(d.getFullYear() + 1);
+      const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      d.setDate(Math.min(day, lastDay));
+      return d;
+    }
+    default:
+      return d;
   }
-  
+}
+
+// Legacy alias kept for existing callers.
+const calculateNextOccurrence = calculateNextRunDate;
+
+function startOfDay(date) {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function firstRunDate(startDate, frequency) {
+  const today = startOfDay(new Date());
+  let next = startOfDay(startDate);
+  let guard = 0;
+  while (next < today && guard < 600) {
+    next = calculateNextRunDate(next, frequency);
+    guard += 1;
+  }
+  return next;
+}
+
+function shouldCreateRecurringExpense(template, processDate = new Date()) {
+  if (!template || template.status !== 'active') return false;
+  if (!template.nextRunDate) return false;
+  const next = new Date(template.nextRunDate);
+  if (next > new Date(processDate)) return false;
+  if (template.endDate && next > new Date(template.endDate)) return false;
   return true;
 }
 
-/**
- * Create a new expense instance from a recurring template
- * @param {Object} recurringExpense - Recurring expense template
- * @param {Date} occurrenceDate - Date for this occurrence
- * @returns {Object} New expense instance
- */
-function createExpenseInstance(recurringExpense, occurrenceDate) {
-  const expenseInstance = {
-    ...recurringExpense,
-    _id: new ObjectId(),
-    expenseDate: occurrenceDate,
-    isRecurring: false,
-    isRecurringInstance: true,
-    parentExpenseId: recurringExpense._id,
-    recurringConfig: null,
-    approvalStatus: recurringExpense.approvalRequired ? 'pending' : 'approved',
-    includedInInvoice: false,
-    invoiceId: null,
-    invoiceDate: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    createdBy: 'system_recurring_automation'
-  };
-  
-  // Remove fields that shouldn't be copied
-  delete expenseInstance.nextOccurrence;
-  
-  return expenseInstance;
-}
-
-/**
- * Process all due recurring expenses for an organization
- * @param {string} organizationId - Organization ID
- * @returns {Object} Processing results
- */
-async function processRecurringExpenses(organizationId = null) {
-  let client;
-  const results = {
-    processed: 0,
-    created: 0,
-    updated: 0,
-    errors: [],
-    details: []
-  };
-  
-  try {
-    client = new MongoClient(uri, { tls: true, family: 4, 
-      serverApi: {
-        version: ServerApiVersion.v1,
-        strict: true,
-        deprecationErrors: true,
-      }
-    });
-    
-    await client.connect();
-    const db = client.db('Invoice');
-    const expensesCollection = db.collection('expenses');
-    
-    const { toSafeString } = require('../utils/security');
-    const safeOrgId = organizationId ? toSafeString(organizationId) : null;
-    
-    // Build query for recurring expenses
-    const query = {
-      isRecurring: true,
-      isActive: true,
-      isDeleted: false,
-      'recurringConfig.nextOccurrence': { $lte: new Date() }
-    };
-    
-    if (safeOrgId) {
-      query.organizationId = safeOrgId;
-    }
-    
-    const recurringExpenses = await expensesCollection.find(query).toArray();
-    
-    logger.debug('Found due recurring expenses', {
-      count: recurringExpenses.length
-    });
-    
-    for (const recurringExpense of recurringExpenses) {
-      try {
-        results.processed++;
-        
-        if (!shouldCreateRecurringExpense(recurringExpense)) {
-          results.details.push({
-            expenseId: recurringExpense._id,
-            action: 'skipped',
-            reason: 'Not due or expired'
-          });
-          continue;
-        }
-        
-        // Create new expense instance
-        const occurrenceDate = new Date(recurringExpense.recurringConfig.nextOccurrence);
-        const expenseInstance = createExpenseInstance(recurringExpense, occurrenceDate);
-        
-        // Insert the new expense instance
-        await expensesCollection.insertOne(expenseInstance);
-        results.created++;
-        
-        // Calculate next occurrence
-        const nextOccurrence = calculateNextOccurrence(
-          occurrenceDate,
-          recurringExpense.recurringConfig.frequency,
-          recurringExpense.recurringConfig.interval || 1
-        );
-        
-        // Update the recurring expense template
-        const updateData = {
-          'recurringConfig.nextOccurrence': nextOccurrence,
-          'recurringConfig.currentOccurrence': (recurringExpense.recurringConfig.currentOccurrence || 0) + 1,
-          updatedAt: new Date(),
-          updatedBy: 'system_recurring_automation'
-        };
-        
-        // Check if this was the last occurrence
-        if (recurringExpense.recurringConfig.maxOccurrences &&
-            updateData['recurringConfig.currentOccurrence'] >= recurringExpense.recurringConfig.maxOccurrences) {
-          updateData.isActive = false;
-        }
-        
-        // Check if we've passed the end date
-        if (recurringExpense.recurringConfig.endDate &&
-            nextOccurrence > new Date(recurringExpense.recurringConfig.endDate)) {
-          updateData.isActive = false;
-        }
-        
-        await expensesCollection.updateOne(
-          { _id: recurringExpense._id },
-          { $set: updateData }
-        );
-        results.updated++;
-        
-        // Create audit log for the new expense instance
-        await createAuditLog({
-          action: AUDIT_ACTIONS.CREATE,
-          entityType: AUDIT_ENTITIES.EXPENSE,
-          entityId: expenseInstance._id.toString(),
-          userEmail: 'system_recurring_automation',
-          organizationId: recurringExpense.organizationId,
-          newValues: {
-            amount: expenseInstance.amount,
-            description: expenseInstance.description,
-            category: expenseInstance.category,
-            expenseDate: expenseInstance.expenseDate,
-            isRecurringInstance: true,
-            parentExpenseId: recurringExpense._id.toString()
-          },
-          reason: 'Automated recurring expense creation',
-          metadata: {
-            frequency: recurringExpense.recurringConfig.frequency,
-            interval: recurringExpense.recurringConfig.interval,
-            occurrenceNumber: updateData['recurringConfig.currentOccurrence']
-          }
-        });
-        
-        results.details.push({
-          expenseId: recurringExpense._id,
-          newInstanceId: expenseInstance._id,
-          action: 'created',
-          nextOccurrence: nextOccurrence,
-          occurrenceNumber: updateData['recurringConfig.currentOccurrence']
-        });
-        
-      } catch (error) {
-        logger.error('Recurring expense processing failed', {
-          error: error.message,
-          stack: error.stack,
-          recurringExpenseId: recurringExpense._id
-        });
-        results.errors.push({
-          expenseId: recurringExpense._id,
-          error: error.message
-        });
-      }
-    }
-    
-    return results;
-    
-  } catch (error) {
-    logger.error('Recurring expenses processing service error', {
-      error: error.message,
-      stack: error.stack
-    });
-    throw error;
-  } finally {
-    if (client) {
-      await client.close();
-    }
-  }
-}
-
-/**
- * Create a new recurring expense template
- * @param {Object} expenseData - Expense data with recurring configuration
- * @returns {Object} Created recurring expense
- */
 async function createRecurringExpense(expenseData) {
-  let client;
-  
-  try {
-    // Validate recurring configuration
-    if (!expenseData.recurringConfig || !expenseData.recurringConfig.frequency) {
-      throw new Error('Recurring configuration with frequency is required');
-    }
-    
-    const validFrequencies = ['daily', 'weekly', 'monthly', 'yearly'];
-    if (!validFrequencies.includes(expenseData.recurringConfig.frequency)) {
-      throw new Error(`Invalid frequency. Must be one of: ${validFrequencies.join(', ')}`);
-    }
-    
-    client = new MongoClient(uri, { tls: true, family: 4, 
-      serverApi: {
-        version: ServerApiVersion.v1,
-        strict: true,
-        deprecationErrors: true,
-      }
-    });
-    
-    await client.connect();
-    const db = client.db('Invoice');
-    const expensesCollection = db.collection('expenses');
-    
-    // Calculate first occurrence
-    const startDate = expenseData.expenseDate ? new Date(expenseData.expenseDate) : new Date();
-    const nextOccurrence = calculateNextOccurrence(
-      startDate,
-      expenseData.recurringConfig.frequency,
-      expenseData.recurringConfig.interval || 1
-    );
-    
-    const { toSafeString } = require('../utils/security');
-    const safeOrgId = toSafeString(expenseData.organizationId);
+  const {
+    organizationId,
+    clientId,
+    name,
+    description,
+    amount,
+    category,
+    subcategory,
+    frequency,
+    startDate,
+    endDate,
+    supportItemNumber,
+    supportItemName,
+    isReimbursable = true,
+    requiresApproval = false,
+    submittedBy,
+    userEmail,
+    createdBy,
+  } = expenseData || {};
 
-    // Prepare recurring expense document
-    const recurringExpense = {
-      ...expenseData,
-      organizationId: safeOrgId,
-      _id: new ObjectId(),
-      isRecurring: true,
-      isRecurringInstance: false,
-      recurringConfig: {
-        frequency: expenseData.recurringConfig.frequency,
-        interval: expenseData.recurringConfig.interval || 1,
-        endDate: expenseData.recurringConfig.endDate || null,
-        nextOccurrence: nextOccurrence,
-        maxOccurrences: expenseData.recurringConfig.maxOccurrences || null,
-        currentOccurrence: 0
-      },
-      approvalStatus: 'approved', // Recurring templates are pre-approved
-      includedInInvoice: false,
-      invoiceId: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      isActive: true,
-      isDeleted: false
-    };
-    
-    // Insert the recurring expense template
-    await expensesCollection.insertOne(recurringExpense);
-    
-    // Create audit log
-    await createAuditLog({
-      action: AUDIT_ACTIONS.CREATE,
-      entityType: AUDIT_ENTITIES.EXPENSE,
-      entityId: recurringExpense._id.toString(),
-      userEmail: expenseData.createdBy || 'system',
-      organizationId: expenseData.organizationId,
-      newValues: {
-        amount: recurringExpense.amount,
-        description: recurringExpense.description,
-        category: recurringExpense.category,
-        isRecurring: true,
-        frequency: recurringExpense.recurringConfig.frequency,
-        interval: recurringExpense.recurringConfig.interval,
-        nextOccurrence: recurringExpense.recurringConfig.nextOccurrence
-      },
-      reason: 'Recurring expense template created',
-      metadata: {
-        endDate: recurringExpense.recurringConfig.endDate,
-        maxOccurrences: recurringExpense.recurringConfig.maxOccurrences
-      }
-    });
-    
-    return recurringExpense;
-    
-  } catch (error) {
-    logger.error('Recurring expense creation service error', {
-      error: error.message,
-      stack: error.stack,
-      organizationId: expenseData.organizationId
-    });
-    throw error;
-  } finally {
-    if (client) {
-      await client.close();
-    }
+  const normalizedFrequency = normalizeFrequency(frequency);
+  const label = String(name || description || '').trim();
+  const submitter = String(submittedBy || userEmail || createdBy || '').trim().toLowerCase();
+
+  if (!organizationId || !mongoose.Types.ObjectId.isValid(organizationId)) {
+    const err = new Error('Valid organizationId is required');
+    err.statusCode = 400;
+    throw err;
   }
+  if (!label) {
+    const err = new Error('Template name or description is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!(Number(amount) > 0)) {
+    const err = new Error('Amount must be greater than 0');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!category) {
+    const err = new Error('Category is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!FREQUENCIES.includes(normalizedFrequency)) {
+    const err = new Error(`Invalid frequency. Must be one of: ${FREQUENCIES.join(', ')}`);
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!startDate) {
+    const err = new Error('Valid start date is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!submitter) {
+    const err = new Error('submittedBy is required');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const nextRunDate = firstRunDate(startDate, normalizedFrequency);
+  const template = await RecurringExpense.create({
+    organizationId: String(organizationId),
+    clientId: clientId || null,
+    description: label,
+    amount: Number(amount),
+    category,
+    subcategory: subcategory || null,
+    frequency: normalizedFrequency,
+    startDate: new Date(startDate),
+    endDate: endDate ? new Date(endDate) : undefined,
+    nextRunDate,
+    supportItemNumber: supportItemNumber || null,
+    supportItemName: supportItemName || null,
+    isReimbursable: Boolean(isReimbursable),
+    requiresApproval: Boolean(requiresApproval),
+    status: 'active',
+    submittedBy: submitter,
+    createdBy: submitter,
+    updatedBy: submitter,
+    history: [{ action: 'created', date: new Date(), details: `Next run ${nextRunDate.toISOString().slice(0, 10)}` }],
+  });
+
+  return {
+    statusCode: 201,
+    success: true,
+    data: template.toJSON(),
+    template: template.toJSON(),
+  };
 }
 
-/**
- * Update a recurring expense template
- * @param {string} expenseId - Recurring expense ID
- * @param {Object} updateData - Update data
- * @returns {Object} Update result
- */
-async function updateRecurringExpense(expenseId, updateData) {
-  let client;
-  
-  try {
-    client = new MongoClient(uri, { tls: true, family: 4, 
-      serverApi: {
-        version: ServerApiVersion.v1,
-        strict: true,
-        deprecationErrors: true,
-      }
-    });
-    
-    await client.connect();
-    const db = client.db('Invoice');
-    const expensesCollection = db.collection('expenses');
-    
-    const { toSafeString } = require('../utils/security');
-    const safeExpenseId = toSafeString(expenseId);
-
-    // Get current recurring expense
-    const currentExpense = await expensesCollection.findOne({
-      _id: new ObjectId(safeExpenseId),
-      isRecurring: true
-    });
-    
-    if (!currentExpense) {
-      throw new Error('Recurring expense not found');
-    }
-    
-    // Prepare update data
-    const update = {
-      ...updateData,
-      updatedAt: new Date()
-    };
-    
-    // If recurring config is being updated, recalculate next occurrence
-    if (updateData.recurringConfig) {
-      const newConfig = { ...currentExpense.recurringConfig, ...updateData.recurringConfig };
-      
-      if (newConfig.frequency !== currentExpense.recurringConfig.frequency ||
-          newConfig.interval !== currentExpense.recurringConfig.interval) {
-        // Recalculate next occurrence with new frequency/interval
-        const currentNext = new Date(currentExpense.recurringConfig.nextOccurrence);
-        newConfig.nextOccurrence = calculateNextOccurrence(
-          currentNext,
-          newConfig.frequency,
-          newConfig.interval || 1
-        );
-      }
-      
-      update.recurringConfig = newConfig;
-    }
-    
-    // Update the recurring expense
-    const result = await expensesCollection.updateOne(
-      { _id: new ObjectId(safeExpenseId) },
-      { $set: update }
-    );
-    
-    // Create audit log
-    await createAuditLog({
-      action: AUDIT_ACTIONS.UPDATE,
-      entityType: AUDIT_ENTITIES.EXPENSE,
-      entityId: expenseId,
-      userEmail: updateData.updatedBy || 'system',
-      organizationId: currentExpense.organizationId,
-      oldValues: {
-        amount: currentExpense.amount,
-        description: currentExpense.description,
-        recurringConfig: currentExpense.recurringConfig
-      },
-      newValues: {
-        amount: update.amount || currentExpense.amount,
-        description: update.description || currentExpense.description,
-        recurringConfig: update.recurringConfig || currentExpense.recurringConfig
-      },
-      reason: 'Recurring expense template updated'
-    });
-    
-    return result;
-    
-  } catch (error) {
-    logger.error('Recurring expense update service error', {
-      error: error.message,
-      stack: error.stack,
-      expenseId
-    });
-    throw error;
-  } finally {
-    if (client) {
-      await client.close();
-    }
-  }
-}
-
-/**
- * Deactivate a recurring expense (stop future occurrences)
- * @param {string} expenseId - Recurring expense ID
- * @param {string} userEmail - User performing the action
- * @returns {Object} Deactivation result
- */
-async function deactivateRecurringExpense(expenseId, userEmail) {
-  let client;
-  
-  try {
-    client = new MongoClient(uri, { tls: true, family: 4, 
-      serverApi: {
-        version: ServerApiVersion.v1,
-        strict: true,
-        deprecationErrors: true,
-      }
-    });
-    
-    await client.connect();
-    const db = client.db('Invoice');
-    const expensesCollection = db.collection('expenses');
-    
-    const { toSafeString } = require('../utils/security');
-    const safeExpenseId = toSafeString(expenseId);
-
-    // Get current recurring expense
-    const currentExpense = await expensesCollection.findOne({
-      _id: new ObjectId(safeExpenseId),
-      isRecurring: true
-    });
-    
-    if (!currentExpense) {
-      throw new Error('Recurring expense not found');
-    }
-    
-    // Deactivate the recurring expense
-    const result = await expensesCollection.updateOne(
-      { _id: new ObjectId(safeExpenseId) },
-      {
-        $set: {
-          isActive: false,
-          updatedAt: new Date(),
-          updatedBy: userEmail
-        }
-      }
-    );
-    
-    // Create audit log
-    await createAuditLog({
-      action: AUDIT_ACTIONS.UPDATE,
-      entityType: AUDIT_ENTITIES.EXPENSE,
-      entityId: expenseId,
-      userEmail: userEmail,
-      organizationId: currentExpense.organizationId,
-      oldValues: { isActive: true },
-      newValues: { isActive: false },
-      reason: 'Recurring expense deactivated'
-    });
-    
-    return result;
-    
-  } catch (error) {
-    logger.error('Recurring expense deactivation service error', {
-      error: error.message,
-      stack: error.stack,
-      expenseId
-    });
-    throw error;
-  } finally {
-    if (client) {
-      await client.close();
-    }
-  }
-}
-
-/**
- * Get recurring expenses for an organization
- * @param {string} organizationId - Organization ID
- * @param {Object} options - Query options
- * @returns {Array} Recurring expenses
- */
 async function getRecurringExpenses(organizationId, options = {}) {
-  let client;
-  
-  try {
-    client = new MongoClient(uri, { tls: true, family: 4, 
-      serverApi: {
-        version: ServerApiVersion.v1,
-        strict: true,
-        deprecationErrors: true,
-      }
-    });
-    
-    await client.connect();
-    const db = client.db('Invoice');
-    const expensesCollection = db.collection('expenses');
-    
-    const { toSafeString } = require('../utils/security');
-    const safeOrgId = toSafeString(organizationId);
-
-    const query = {
-      organizationId: safeOrgId,
-      isRecurring: true,
-      isDeleted: false
-    };
-    
-    if (options.isActive !== undefined) {
-      query.isActive = options.isActive;
-    }
-    
-    const expenses = await expensesCollection
-      .find(query)
-      .sort({ createdAt: -1 })
-      .limit(options.limit || 100)
-      .skip(options.skip || 0)
-      .toArray();
-    
-    return expenses;
-    
-  } catch (error) {
-    logger.error('Recurring expenses fetch service error', {
-      error: error.message,
-      stack: error.stack,
-      organizationId
-    });
-    throw error;
-  } finally {
-    if (client) {
-      await client.close();
-    }
+  const query = { organizationId: String(organizationId) };
+  if (options.status) query.status = options.status;
+  if (options.isActive !== undefined) {
+    query.status = options.isActive === false ? { $ne: 'active' } : 'active';
   }
+  if (options.submittedBy) {
+    query.submittedBy = String(options.submittedBy).trim().toLowerCase();
+  }
+  const limit = Math.min(parseInt(options.limit, 10) || 100, 200);
+  const skip = parseInt(options.skip, 10) || 0;
+  const [docs, total] = await Promise.all([
+    RecurringExpense.find(query).sort({ nextRunDate: 1 }).skip(skip).limit(limit).lean(),
+    RecurringExpense.countDocuments(query),
+  ]);
+  return {
+    statusCode: 200,
+    success: true,
+    data: docs.map((d) => ({ ...d, id: d._id.toString() })),
+    pagination: { total, limit, skip },
+  };
+}
+
+async function updateRecurringExpense(templateId, updateData = {}, userEmail = null) {
+  if (!mongoose.Types.ObjectId.isValid(templateId)) {
+    const err = new Error('Invalid template ID');
+    err.statusCode = 400;
+    throw err;
+  }
+  const template = await RecurringExpense.findById(templateId);
+  if (!template) {
+    const err = new Error('Recurring expense template not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  const {
+    name, description, amount, category, subcategory, frequency, startDate, endDate,
+    status, isReimbursable, requiresApproval,
+  } = updateData;
+  if (amount !== undefined) {
+    if (!(Number(amount) > 0)) {
+      const err = new Error('Amount must be greater than 0');
+      err.statusCode = 400;
+      throw err;
+    }
+    template.amount = Number(amount);
+  }
+  if (name || description) template.description = String(name || description).trim();
+  if (category !== undefined) template.category = category;
+  if (subcategory !== undefined) template.subcategory = subcategory || null;
+  if (isReimbursable !== undefined) template.isReimbursable = Boolean(isReimbursable);
+  if (requiresApproval !== undefined) template.requiresApproval = Boolean(requiresApproval);
+  if (endDate !== undefined) template.endDate = endDate ? new Date(endDate) : undefined;
+  if (status && ['active', 'paused', 'cancelled'].includes(status)) template.status = status;
+  if (frequency !== undefined) {
+    const f = normalizeFrequency(frequency);
+    if (!FREQUENCIES.includes(f)) {
+      const err = new Error(`Invalid frequency. Must be one of: ${FREQUENCIES.join(', ')}`);
+      err.statusCode = 400;
+      throw err;
+    }
+    template.frequency = f;
+    template.nextRunDate = firstRunDate(template.lastRunDate || template.startDate || new Date(), f);
+  }
+  if (startDate !== undefined) {
+    template.startDate = new Date(startDate);
+    template.nextRunDate = firstRunDate(template.startDate, template.frequency);
+  }
+  template.updatedBy = userEmail || template.updatedBy;
+  template.history.push({ action: 'updated', date: new Date(), details: `Updated by ${userEmail || 'system'}` });
+  await template.save();
+  return { statusCode: 200, success: true, data: template.toJSON(), template: template.toJSON() };
+}
+
+async function deactivateRecurringExpense(templateId, userEmail = null) {
+  if (!mongoose.Types.ObjectId.isValid(templateId)) {
+    const err = new Error('Invalid template ID');
+    err.statusCode = 400;
+    throw err;
+  }
+  const template = await RecurringExpense.findById(templateId);
+  if (!template) {
+    const err = new Error('Recurring expense template not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  template.status = 'cancelled';
+  template.updatedBy = userEmail || template.updatedBy;
+  template.history.push({ action: 'cancelled', date: new Date(), details: `Cancelled by ${userEmail || 'system'}` });
+  await template.save();
+  return { statusCode: 200, success: true, message: 'Recurring expense cancelled', data: template.toJSON() };
+}
+
+async function getRecurringExpenseStats(organizationId, options = {}) {
+  const query = { organizationId: String(organizationId) };
+  if (options.submittedBy) query.submittedBy = String(options.submittedBy).trim().toLowerCase();
+  const templates = await RecurringExpense.find(query).lean();
+  const active = templates.filter((t) => t.status === 'active');
+  const paused = templates.filter((t) => t.status === 'paused');
+  const cancelled = templates.filter((t) => t.status === 'cancelled');
+  const monthlyEquivalent = active.reduce(
+    (sum, t) => sum + (Number(t.amount) || 0) * (MONTHLY_FACTOR[t.frequency] || 1),
+    0
+  );
+  const nextDates = active.filter((t) => t.nextRunDate).map((t) => new Date(t.nextRunDate).getTime());
+  return {
+    statusCode: 200,
+    success: true,
+    statistics: {
+      total: templates.length,
+      active: active.length,
+      paused: paused.length,
+      cancelled: cancelled.length,
+      activeAmount: active.reduce((s, t) => s + (Number(t.amount) || 0), 0),
+      monthlyEquivalent,
+      nextRunDate: nextDates.length ? new Date(Math.min(...nextDates)).toISOString() : null,
+    },
+  };
 }
 
 /**
- * Get statistics for recurring expenses
- * @param {string} organizationId - Organization ID
- * @returns {Object} Statistics
+ * Turn due recurring templates into Expense records.
+ * Callable with `null` (all organisations, used by the Temporal cron),
+ * an organization id string, or `{ organizationId, processDate }`.
  */
-async function getRecurringExpenseStats(organizationId) {
-  let client;
-  
-  try {
-    client = new MongoClient(uri, { tls: true, family: 4, 
-      serverApi: {
-        version: ServerApiVersion.v1,
-        strict: true,
-        deprecationErrors: true,
-      }
-    });
-    
-    await client.connect();
-    const db = client.db('Invoice');
-    const expensesCollection = db.collection('expenses');
-    
-    const { toSafeString } = require('../utils/security');
-    const safeOrgId = toSafeString(organizationId);
+async function processRecurringExpenses(options = null) {
+  const opts = typeof options === 'string' ? { organizationId: options } : (options || {});
+  const processDate = opts.processDate ? new Date(opts.processDate) : new Date();
+  const query = { status: 'active', nextRunDate: { $lte: processDate } };
+  if (opts.organizationId) query.organizationId = String(opts.organizationId);
 
-    const pipeline = [
-      {
-        $match: {
-          organizationId: safeOrgId,
+  const templates = await RecurringExpense.find(query);
+  let created = 0;
+  let templatesProcessed = 0;
+  const results = [];
+  const errors = [];
+
+  for (const template of templates) {
+    try {
+      let occurrences = 0;
+      while (shouldCreateRecurringExpense(template, processDate) && occurrences < 24) {
+        const runDate = new Date(template.nextRunDate);
+        const expenseDoc = {
+          organizationId: String(template.organizationId),
+          clientId: template.clientId || null,
+          expenseDate: runDate,
+          amount: Number(template.amount),
+          description: template.description,
+          category: template.category,
+          subcategory: template.subcategory || null,
+          supportItemNumber: template.supportItemNumber || null,
+          supportItemName: template.supportItemName || null,
+          isReimbursable: template.isReimbursable !== false,
+          requiresApproval: Boolean(template.requiresApproval),
+          approvalStatus: template.requiresApproval ? 'pending' : 'approved',
+          submittedBy: template.submittedBy,
+          submittedAt: new Date(),
+          createdBy: template.submittedBy,
+          updatedBy: template.submittedBy,
+          isActive: true,
+          status: 'submitted',
+          version: 1,
+          notes: `Recurring expense (${template.frequency})`,
           isRecurring: true,
-          isDeleted: false
+          recurringFrequency: template.frequency,
+          recurringTemplateId: template._id,
+          auditTrail: [{
+            action: 'created',
+            performedBy: template.submittedBy,
+            timestamp: new Date(),
+            changes: `Generated from recurring template ${template._id}`,
+            reason: 'Recurring expense run',
+          }],
+        };
+        const expense = await Expense.create(expenseDoc);
+        created += 1;
+        occurrences += 1;
+        results.push({
+          templateId: template._id.toString(),
+          expenseId: expense._id.toString(),
+          date: runDate.toISOString().slice(0, 10),
+          amount: expense.amount,
+        });
+
+        template.lastRunDate = runDate;
+        template.nextRunDate = calculateNextRunDate(runDate, template.frequency);
+        template.history.push({
+          action: 'expense_created',
+          date: new Date(),
+          details: `Created expense ${expense._id} for ${runDate.toISOString().slice(0, 10)}`,
+        });
+        if (template.endDate && template.nextRunDate > new Date(template.endDate)) {
+          template.status = 'cancelled';
+          template.history.push({ action: 'completed', date: new Date(), details: 'End date reached' });
         }
-      },
-      {
-        $group: {
-          _id: null,
-          totalRecurring: { $sum: 1 },
-          activeRecurring: {
-            $sum: { $cond: [{ $eq: ['$recurringConfig.isActive', true] }, 1, 0] }
-          },
-          totalMonthlyAmount: {
-            $sum: {
-              $cond: [
-                { $and: [{ $eq: ['$recurringConfig.isActive', true] }, { $eq: ['$recurringConfig.frequency', 'monthly'] }] },
-                '$amount',
-                0
-              ]
-            }
-          },
-          byFrequency: {
-            $push: {
-              frequency: '$recurringConfig.frequency',
-              amount: '$amount',
-              isActive: '$recurringConfig.isActive'
-            }
-          }
-        }
       }
-    ];
-    
-    const result = await expensesCollection.aggregate(pipeline).toArray();
-    
-    if (result.length === 0) {
-      return {
-        totalRecurring: 0,
-        activeRecurring: 0,
-        totalMonthlyAmount: 0,
-        byFrequency: {}
-      };
-    }
-    
-    const stats = result[0];
-    
-    // Process frequency breakdown
-    const frequencyStats = {};
-    stats.byFrequency.forEach(item => {
-      if (!frequencyStats[item.frequency]) {
-        frequencyStats[item.frequency] = { count: 0, activeCount: 0, totalAmount: 0 };
+      if (occurrences > 0) {
+        templatesProcessed += 1;
+        await template.save();
       }
-      frequencyStats[item.frequency].count++;
-      if (item.isActive) {
-        frequencyStats[item.frequency].activeCount++;
-        frequencyStats[item.frequency].totalAmount += item.amount;
-      }
-    });
-    
-    return {
-      totalRecurring: stats.totalRecurring,
-      activeRecurring: stats.activeRecurring,
-      totalMonthlyAmount: stats.totalMonthlyAmount,
-      byFrequency: frequencyStats
-    };
-    
-  } catch (error) {
-    logger.error('Recurring expense stats service error', {
-      error: error.message,
-      stack: error.stack,
-      organizationId
-    });
-    throw error;
-  } finally {
-    if (client) {
-      await client.close();
+    } catch (err) {
+      logger.error('Recurring expense template processing failed', {
+        error: err.message,
+        templateId: String(template._id),
+        organizationId: template.organizationId,
+      });
+      errors.push({ templateId: String(template._id), error: err.message });
     }
   }
+
+  return {
+    success: true,
+    processed: created,
+    created,
+    templatesProcessed,
+    results,
+    errors,
+  };
 }
 
 module.exports = {
-  processRecurringExpenses,
+  FREQUENCIES,
+  normalizeFrequency,
+  calculateNextOccurrence,
+  calculateNextRunDate,
+  shouldCreateRecurringExpense,
   createRecurringExpense,
+  getRecurringExpenses,
   updateRecurringExpense,
   deactivateRecurringExpense,
-  getRecurringExpenses,
   getRecurringExpenseStats,
-  calculateNextOccurrence,
-  shouldCreateRecurringExpense
+  processRecurringExpenses,
 };

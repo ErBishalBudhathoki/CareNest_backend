@@ -42,11 +42,17 @@ const processValidation = [
 
 const createTemplateValidation = [
   body('organizationId').isMongoId().withMessage('Valid organization ID is required'),
-  body('name').trim().notEmpty().withMessage('Template name is required'),
-  body('name').isLength({ max: 200 }).withMessage('Name too long'),
-  body('amount').isFloat({ min: 0 }).withMessage('Amount must be a positive number'),
+  body('name').optional().trim().isLength({ max: 200 }).withMessage('Name too long'),
+  body('description').optional().trim().isLength({ max: 500 }),
+  body().custom((payload) => {
+    if (!String(payload?.name || payload?.description || '').trim()) {
+      throw new Error('Template name or description is required');
+    }
+    return true;
+  }),
+  body('amount').isFloat({ gt: 0 }).withMessage('Amount must be a positive number'),
   body('category').trim().notEmpty().withMessage('Category is required'),
-  body('frequency').isIn(['daily', 'weekly', 'biweekly', 'monthly', 'quarterly', 'annually']).withMessage('Invalid frequency'),
+  body('frequency').isIn(['daily', 'weekly', 'biweekly', 'monthly', 'quarterly', 'yearly', 'annually']).withMessage('Invalid frequency'),
   body('startDate').isISO8601().withMessage('Valid start date is required'),
   body('endDate').optional().isISO8601().withMessage('Invalid end date'),
   body('description').optional().trim().isLength({ max: 500 }),
@@ -58,7 +64,8 @@ const updateTemplateValidation = [
   param('templateId').isMongoId().withMessage('Valid template ID is required'),
   body('name').optional().trim().notEmpty().withMessage('Name cannot be empty'),
   body('amount').optional().isFloat({ min: 0 }).withMessage('Amount must be positive'),
-  body('frequency').optional().isIn(['daily', 'weekly', 'biweekly', 'monthly', 'quarterly', 'annually']).withMessage('Invalid frequency'),
+  body('frequency').optional().isIn(['daily', 'weekly', 'biweekly', 'monthly', 'quarterly', 'yearly', 'annually']).withMessage('Invalid frequency'),
+  body('status').optional().isIn(['active', 'paused', 'cancelled']).withMessage('Invalid status'),
   body('isActive').optional().isBoolean().withMessage('isActive must be a boolean')
 ];
 
@@ -92,7 +99,7 @@ router.post('/recurring-expenses/process', requireRoles(['admin']), processLimit
       organizationId,
       processDate: processDate || new Date()
     });
-    
+
     res.json(result);
   } catch (error) {
     logger.error('Recurring expenses processing failed', {
@@ -106,9 +113,9 @@ router.post('/recurring-expenses/process', requireRoles(['admin']), processLimit
 // Create a new recurring expense template
 router.post('/recurring-expenses/templates', strictLimiter, createTemplateValidation, handleValidationErrors, async (req, res) => {
   try {
-    const templateData = req.body;
+    const templateData = { ...req.body, submittedBy: req.body?.submittedBy || req.user?.email };
     const result = await createRecurringExpense(templateData);
-    res.json(result);
+    res.status(result.statusCode || 201).json(result);
   } catch (error) {
     logger.error('Recurring expense template creation failed', {
       error: error.message,
@@ -128,10 +135,14 @@ router.get('/recurring-expenses/templates/:organizationId', recurringExpenseLimi
     const parsedPage = parseInt(page, 10);
     const parsedLimit = parseInt(limit, 10);
 
+    const adminTags = new Set(['admin', 'superadmin', 'owner', 'manager']);
+    const roles = (req.user?.roles || []).map((r) => String(r).toLowerCase());
+    const isAdmin = roles.some((r) => adminTags.has(r));
     const result = await getRecurringExpenses(organizationId, {
       isActive: active === 'true',
       skip: (parsedPage - 1) * parsedLimit,
-      limit: parsedLimit
+      limit: parsedLimit,
+      submittedBy: isAdmin ? req.query.submittedBy : req.user?.email
     });
     
     res.json(result);
@@ -151,7 +162,7 @@ router.put('/recurring-expenses/templates/:templateId', strictLimiter, updateTem
     const { templateId } = req.params;
     const updateData = req.body;
     
-    const result = await updateRecurringExpense(templateId, updateData);
+    const result = await updateRecurringExpense(templateId, updateData, req.user?.email);
     res.json(result);
   } catch (error) {
     logger.error('Recurring expense template update failed', {
@@ -186,9 +197,13 @@ router.get('/recurring-expenses/stats/:organizationId', recurringExpenseLimiter,
     const { organizationId } = req.params;
     const { startDate, endDate } = req.query;
     
+    const adminTags = new Set(['admin', 'superadmin', 'owner', 'manager']);
+    const roles = (req.user?.roles || []).map((r) => String(r).toLowerCase());
+    const isAdmin = roles.some((r) => adminTags.has(r));
     const stats = await getRecurringExpenseStats(organizationId, {
       startDate,
-      endDate
+      endDate,
+      submittedBy: isAdmin ? req.query.submittedBy : req.user?.email
     });
     
     res.json(stats);

@@ -109,6 +109,25 @@ router.get('/statistics/:organizationId',
   expenseController.getExpenseStatistics
 );
 
+router.get('/analytics/:organizationId',
+  expenseReadLimiter,
+  param('organizationId').isMongoId(),
+  query('startDate').optional().isISO8601(),
+  query('endDate').optional().isISO8601(),
+  query('trendMonths').optional().isInt({ min: 1, max: 24 }),
+  requireOrganizationMatch('organizationId'),
+  handleValidationErrors,
+  expenseController.getExpenseAnalytics
+);
+
+router.get('/export/:organizationId',
+  expenseReadLimiter,
+  param('organizationId').isMongoId(),
+  requireOrganizationMatch('organizationId'),
+  handleValidationErrors,
+  expenseController.exportExpenses
+);
+
 router.get('/:expenseId', 
   expenseReadLimiter, 
   param('expenseId').isMongoId(), 

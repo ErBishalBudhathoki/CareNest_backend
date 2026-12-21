@@ -140,6 +140,19 @@ const expenseSchema = new mongoose.Schema({
     type: String,
     default: 'submitted'
   },
+  isRecurring: {
+    type: Boolean,
+    default: false
+  },
+  recurringFrequency: {
+    type: String,
+    default: null
+  },
+  recurringTemplateId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'RecurringExpense',
+    default: null
+  },
   version: {
     type: Number,
     default: 1
@@ -185,5 +198,7 @@ expenseSchema.index({ approvalStatus: 1 });
 
 // Pending-approval queue in the ops console.
 expenseSchema.index({ organizationId: 1, approvalStatus: 1, createdAt: -1 });
+expenseSchema.index({ organizationId: 1, submittedBy: 1, expenseDate: -1 });
+expenseSchema.index({ organizationId: 1, category: 1 });
 
 module.exports = mongoose.model('Expense', expenseSchema);
