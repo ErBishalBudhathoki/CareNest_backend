@@ -97,6 +97,13 @@ describe('idempotencyGuard', () => {
     const next = jest.fn();
     await idempotencyGuard(req, res, next);
     expect(next).toHaveBeenCalledTimes(1);
+    // Mongoose 8 returns the document directly unless result metadata is
+    // requested, which would make every first attempt look unclaimed.
+    expect(mockFindOneAndUpdate).toHaveBeenCalledWith(
+      { userEmail: 'worker@test.com', key: 'key-1' },
+      expect.any(Object),
+      expect.objectContaining({ includeResultMetadata: true, upsert: true })
+    );
 
     res.status(201);
     res.json({ success: true, id: 'note-1' });

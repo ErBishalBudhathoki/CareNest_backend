@@ -110,10 +110,19 @@ async function idempotencyGuard(req, res, next) {
           expiresAt,
         },
       },
-      { upsert: true, new: true, rawResult: true, lean: true }
+      // includeResultMetadata returns { value, lastErrorObject } where
+      // lastErrorObject.updatedExisting tells us whether this call inserted the
+      // claim (false) or found an existing record (true). Without it mongoose 8
+      // returns the document directly and every first attempt looks unclaimed.
+      {
+        upsert: true,
+        returnDocument: 'after',
+        includeResultMetadata: true,
+        lean: true,
+      }
     );
-    record = result.value || result;
-    claimed = result.lastErrorObject ? !result.lastErrorObject.updatedExisting : false;
+    record = result.value || null;
+    claimed = Boolean(result.lastErrorObject && !result.lastErrorObject.updatedExisting);
   } catch (err) {
     if (err && err.code === 11000) {
       // Lost a race with an identical request; read the winner's record.
