@@ -4,6 +4,7 @@ const rateLimit = require('express-rate-limit');
 const { body, param, query } = require('express-validator');
 const { validationResult } = require('express-validator');
 const notesController = require('../controllers/notesController');
+const { skipForOfflineReplay, idempotencyGuard } = require('../middleware/offlineReplay');
 const { authenticateUser } = require('../middleware/auth');
 
 // Rate limiting
@@ -101,7 +102,7 @@ router.use(authenticateUser);
  * @desc Add a note for a client
  * @access Private
  */
-router.post('/', notesWriteLimiter, addNoteValidation, handleValidationErrors, notesController.addNote);
+router.post('/', skipForOfflineReplay(notesWriteLimiter), idempotencyGuard, addNoteValidation, handleValidationErrors, notesController.addNote);
 
 /**
  * @route GET /api/notes/:clientEmail

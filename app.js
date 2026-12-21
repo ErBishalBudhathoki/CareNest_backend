@@ -389,7 +389,13 @@ const apiLimiter = rateLimit(
   )
 );
 
-app.use('/api', apiLimiter);
+// Offline replay bursts are counted by their own dedicated allowance
+// (middleware/offlineReplay) instead of the interactive per-IP limiter.
+const { isOfflineReplayRequest, offlineReplayGate } = require('./middleware/offlineReplay');
+app.use('/api', (req, res, next) =>
+  isOfflineReplayRequest(req) ? next() : apiLimiter(req, res, next)
+);
+app.use('/api', offlineReplayGate);
 
 // Dev-only admin tooling.
 //

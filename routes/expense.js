@@ -3,6 +3,7 @@ const router = express.Router();
 const rateLimit = require('express-rate-limit');
 const { body, param, query, validationResult } = require('express-validator');
 const expenseController = require('../controllers/expenseController');
+const { skipForOfflineReplay, idempotencyGuard } = require('../middleware/offlineReplay');
 const { authenticateUser } = require('../middleware/auth');
 const { 
   organizationContextMiddleware, 
@@ -83,11 +84,12 @@ router.use(authenticateUser);
 router.use(organizationContextMiddleware);
 
 // Routes with validation
-router.post('/create', 
-  expenseWriteLimiter, 
+router.post('/create',
+  skipForOfflineReplay(expenseWriteLimiter),
   requireOrganizationMatch('organizationId'),
-  createValidation, 
-  handleValidationErrors, 
+  idempotencyGuard,
+  createValidation,
+  handleValidationErrors,
   expenseController.createExpense
 );
 

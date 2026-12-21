@@ -11,6 +11,7 @@ const router = express.Router();
 const rateLimit = require('express-rate-limit');
 const { body, param, validationResult } = require('express-validator');
 const { authenticateUser } = require('../../middleware/auth');
+const { skipForOfflineReplay, idempotencyGuard } = require('../../middleware/offlineReplay');
 const { requireOrgMembership } = require('../../middleware/requireOrgMembership');
 const { requireEntitlement } = require('../../middleware/billing/requireEntitlement');
 
@@ -52,10 +53,10 @@ router.use(authenticateUser);
 router.use(requireOrgMembership);
 
 // Start a timer (clock in)
-router.post('/start', timerLimiter, requireEntitlement('clock_in'), startValidation, handleValidationErrors, ActiveTimerController.startTimer);
+router.post('/start', skipForOfflineReplay(timerLimiter), requireEntitlement('clock_in'), idempotencyGuard, startValidation, handleValidationErrors, ActiveTimerController.startTimer);
 
 // Stop a timer (clock out)
-router.post('/stop', timerLimiter, requireEntitlement('clock_out'), stopValidation, handleValidationErrors, ActiveTimerController.stopTimer);
+router.post('/stop', skipForOfflineReplay(timerLimiter), requireEntitlement('clock_out'), idempotencyGuard, stopValidation, handleValidationErrors, ActiveTimerController.stopTimer);
 
 // Get active timers for an organization
 // GET /active-timers/:organizationId

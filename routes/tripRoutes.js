@@ -4,6 +4,7 @@ const rateLimit = require('express-rate-limit');
 const { body, param, query } = require('express-validator');
 const { validationResult } = require('express-validator');
 const tripController = require('../controllers/tripController');
+const { skipForOfflineReplay, idempotencyGuard } = require('../middleware/offlineReplay');
 const { authenticateUser } = require('../middleware/auth');
 const { requireAdmin } = require('../middleware/rbac');
 
@@ -172,7 +173,8 @@ const transportChargesValidation = [
 router.post(
   '/',
   authenticateUser,
-  tripWriteLimiter,
+  skipForOfflineReplay(tripWriteLimiter),
+  idempotencyGuard,
   createTripValidation,
   handleValidationErrors,
   tripController.createTrip

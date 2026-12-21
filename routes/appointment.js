@@ -5,6 +5,7 @@ const rateLimit = require('express-rate-limit');
 const { param, body, query } = require('express-validator');
 const { handleValidationErrors } = require('../middleware/validation');
 const { authenticateUser } = require('../middleware/auth');
+const { skipForOfflineReplay, idempotencyGuard } = require('../middleware/offlineReplay');
 const {
   organizationContextMiddleware,
   requireOrganizationMatch,
@@ -104,6 +105,13 @@ router.delete('/removeClientAssignment', strictLimiter, removeValidation, handle
  * Set worked time for a client
  * POST /setWorkedTime
  */
-router.post('/setWorkedTime', strictLimiter, workedTimeValidation, handleValidationErrors, AppointmentController.setWorkedTime);
+router.post(
+  '/setWorkedTime',
+  skipForOfflineReplay(strictLimiter),
+  idempotencyGuard,
+  workedTimeValidation,
+  handleValidationErrors,
+  AppointmentController.setWorkedTime
+);
 
 module.exports = router;
