@@ -2312,5 +2312,15 @@
       "to": "settings-feedback",
       "label": "Drill-down"
     }
-  ]
+  ],
+  "domainEntry": {
+    "invoicingClaims": "command_desk",
+    "careClients": "command_desk",
+    "rosteringShifts": "command_desk",
+    "peoplePayroll": "command_desk",
+    "expenses": "command_desk",
+    "intelligenceAnalytics": "command_desk",
+    "organisationSetup": "command_desk",
+    "settings": "admin_dashboard"
+  }
 }
