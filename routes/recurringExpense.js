@@ -138,8 +138,9 @@ router.get('/recurring-expenses/templates/:organizationId', recurringExpenseLimi
     const adminTags = new Set(['admin', 'superadmin', 'owner', 'manager']);
     const roles = (req.user?.roles || []).map((r) => String(r).toLowerCase());
     const isAdmin = roles.some((r) => adminTags.has(r));
+    const activeFlag = String(active) !== 'false';
     const result = await getRecurringExpenses(organizationId, {
-      isActive: active === 'true',
+      isActive: activeFlag,
       skip: (parsedPage - 1) * parsedLimit,
       limit: parsedLimit,
       submittedBy: isAdmin ? req.query.submittedBy : req.user?.email
