@@ -522,6 +522,20 @@ fields), `capture_employee_flow.py` + `capture_employee_subs.py`,
 `scripts/build_user_flow.py <role>` which renders `index.html` with the shared
 renderer in `scripts/flow_page.py` (also used by `build_admin_flow.py`).
 
+**Google Stitch**: each role flow was pushed to its own Stitch project via
+MCP (`node scripts/stitch_push_admin_flow.js <role>` — the script is now
+role-aware and resumable through `stitch_state.json` in each role folder):
+
+| Role | Stitch project |
+|---|---|
+| Employee | "CareNest Employee Flow — Screen Map" (`projects/14293481249697485229`) — 27 screens + 10 labels |
+| Client | "CareNest Client Flow — Screen Map" (`projects/9812720079740365595`) — 9 screens + 7 labels |
+| Family | "CareNest Family Flow — Screen Map" (`projects/16083894205752030478`) — 6 screens + 5 labels |
+
+Every screen carries its full-length screenshot (verified: employee dashboard
+1080×9540, client dashboard 1080×9488, family dashboard 1080×4840) and each
+canvas card is sized to the real aspect ratio, one column per domain.
+
 Notes:
 - The client/family dashboards only show the sections their permissions allow;
   the family member sees no Family Access management or feedback actions.

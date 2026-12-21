@@ -1,0 +1,38 @@
+{
+  "screens": {
+    "client_home": "projects/9812720079740365595/screens/b8d64d05b10d46bfbe9eaf65ad0c5bbe",
+    "client-appointments": "projects/9812720079740365595/screens/3b84ede5e9cc4086b5df1f6e61ab3bd6",
+    "client-appointment-detail": "projects/9812720079740365595/screens/64244dbf1fce41f39ceb64e383a6aa35",
+    "client-invoices": "projects/9812720079740365595/screens/b53fb58932a84af68b31715f2fef7e5b",
+    "client-invoice-detail": "projects/9812720079740365595/screens/b4afd860a58e4aa49c9d564eb4d93005",
+    "client-family-management": "projects/9812720079740365595/screens/088b0dffabe74dcdbc307f7fe8cdacb1",
+    "client-family-invite": "projects/9812720079740365595/screens/91ae7656137940d49be4fcd982fca39a",
+    "client-service-confirmation": "projects/9812720079740365595/screens/17e30b34bb42468e8a015f96680c058f",
+    "client-messaging": "projects/9812720079740365595/screens/7fe6adc19d9a469c9bdbc2ebf5ee7353"
+  },
+  "pushed": {
+    "client_home": true,
+    "client-appointments": true,
+    "client-appointment-detail": true,
+    "client-invoices": true,
+    "client-invoice-detail": true,
+    "client-family-management": true,
+    "client-family-invite": true,
+    "client-service-confirmation": true,
+    "client-messaging": true
+  },
+  "legacyTestProjectCleared": false,
+  "projectName": "projects/9812720079740365595",
+  "projectId": "9812720079740365595",
+  "fullPushed": {
+    "client_home": true,
+    "client-appointments": true,
+    "client-appointment-detail": true,
+    "client-invoices": true,
+    "client-invoice-detail": true,
+    "client-family-management": true,
+    "client-family-invite": true,
+    "client-service-confirmation": true,
+    "client-messaging": true
+  }
+}

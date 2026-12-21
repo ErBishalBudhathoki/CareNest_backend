@@ -1,0 +1,29 @@
+{
+  "screens": {
+    "family_home": "projects/16083894205752030478/screens/7ac205b62d7945628fde77ca545ff791",
+    "family-appointments": "projects/16083894205752030478/screens/17df6fb0c5b4419ea32bcb173cb76b36",
+    "family-appointment-detail": "projects/16083894205752030478/screens/15dc0e5027724c908299c0057c1011c8",
+    "family-invoices": "projects/16083894205752030478/screens/3221f6f13fff4450bd6381fd6f0e86af",
+    "family-invoice-detail": "projects/16083894205752030478/screens/609f34dfec604a7e8f644e674297feae",
+    "family-messaging": "projects/16083894205752030478/screens/6b308c0227554c6c8461e46411cde673"
+  },
+  "pushed": {
+    "family_home": true,
+    "family-appointments": true,
+    "family-appointment-detail": true,
+    "family-invoices": true,
+    "family-invoice-detail": true,
+    "family-messaging": true
+  },
+  "legacyTestProjectCleared": false,
+  "projectName": "projects/16083894205752030478",
+  "projectId": "16083894205752030478",
+  "fullPushed": {
+    "family_home": true,
+    "family-appointments": true,
+    "family-appointment-detail": true,
+    "family-invoices": true,
+    "family-invoice-detail": true,
+    "family-messaging": true
+  }
+}

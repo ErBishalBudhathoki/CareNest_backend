@@ -23,12 +23,24 @@ if (!url || !apiKey) {
 }
 
 const ROOT = path.resolve(__dirname, '..');
-const FLOW_DIR = path.join(ROOT, 'docs', 'features', 'admin_flow');
+const allArgs = process.argv.slice(2);
+const roleArg = allArgs.find((a) => !a.startsWith('--')) || 'admin';
+const IS_ADMIN = roleArg === 'admin';
+const FLOW_DIR = IS_ADMIN
+  ? path.join(ROOT, 'docs', 'features', 'admin_flow')
+  : path.join(ROOT, 'docs', 'features', 'user_flows', roleArg);
 const RAW_DIR = path.join(FLOW_DIR, 'raw');
 const STATE_PATH = path.join(FLOW_DIR, 'stitch_state.json');
 const LEGACY_TEST_PROJECT = 'projects/16678264214930297433';
+const PROJECT_TITLES = {
+  admin: 'CareNest Admin Flow — Screen Map',
+  employee: 'CareNest Employee Flow — Screen Map',
+  client: 'CareNest Client Flow — Screen Map',
+  family: 'CareNest Family Flow — Screen Map',
+};
+const PROJECT_TITLE = PROJECT_TITLES[roleArg] || `CareNest ${roleArg} Flow — Screen Map`;
 
-const args = new Set(process.argv.slice(2));
+const args = new Set(allArgs);
 const skipGenerate = args.has('--skip-generate') || args.has('--layout-only');
 const skipScreens = args.has('--skip-screens') || args.has('--layout-only');
 const layoutOnly = args.has('--layout-only');
@@ -97,7 +109,7 @@ function parseScreensFromResult(text) {
 
 async function ensureProject(state) {
   if (state.projectName) return state;
-  if (state.legacyTestProjectCleared !== true) {
+  if (IS_ADMIN && state.legacyTestProjectCleared !== true) {
     try {
       await callTool('delete_project', { name: LEGACY_TEST_PROJECT }, 60000);
     } catch (_) {
@@ -107,7 +119,7 @@ async function ensureProject(state) {
     saveState(state);
   }
   const created = JSON.parse(
-    await callTool('create_project', { title: 'CareNest Admin Flow — Screen Map' }, 60000)
+    await callTool('create_project', { title: PROJECT_TITLE }, 60000)
   );
   state.projectName = created.name;
   state.projectId = created.name.split('/').pop();
@@ -268,15 +280,16 @@ async function applyLayout(state, flow) {
     );
     if (tiles.length === 0 && subs.length === 0) continue;
     const x = COL_GAP * (2 + col);
-    const heading =
-      domain.id === 'settings'
+    const heading = !IS_ADMIN
+      ? `${domain.title.toUpperCase()}  ·  Dashboard → screen`
+      : domain.id === 'settings'
         ? `${domain.title.toUpperCase()}  ·  Dashboard gear icon → Settings`
         : `${domain.title.toUpperCase()}  ·  Command Desk → tile`;
     instances.push({
       id: `ti-${domain.id}`,
       type: 'TEXT_INSTANCE',
       textContent: heading,
-      label: `${domain.title} — ${domain.id === 'settings' ? 'Dashboard → Settings' : 'Command Desk → tile'}`,
+      label: `${domain.title} — ${!IS_ADMIN ? 'Dashboard → screen' : domain.id === 'settings' ? 'Dashboard → Settings' : 'Command Desk → tile'}`,
       x,
       y: 0,
       width: 760,
