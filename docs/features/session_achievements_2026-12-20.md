@@ -469,6 +469,15 @@ each screen's screenshot replaced with its **full-length** capture and each
 canvas card sized to the screenshot's real aspect ratio. Open it at
 stitch.withgoogle.com.
 
+**Why the canvas needs the HTML step**: Stitch draws a screen on the canvas
+from its design (`html_code`); `update_screen` with only a screenshot updates
+the file the API/agent reads but leaves the generated placeholder design on
+the canvas (the black card with just the title). The push script therefore
+also sets each screen's `html_code` to a page that displays the full-length
+capture (embedded as a 540 px-wide JPEG that scales to the card width) — Stitch
+then re-renders the screen and the canvas shows the real UI — and re-uploads
+the crisp full-resolution PNG as the stored screenshot.
+
 **AI Consent screen fix**: opening Smart Invoicing without consent shows the
 `InvoiceAIConsentView`. Its card was painted with `colorScheme.onPrimary`
 (dark ink in both themes), so in light theme the copy and the "NOT NOW" button
@@ -533,8 +542,10 @@ role-aware and resumable through `stitch_state.json` in each role folder):
 | Family | "CareNest Family Flow — Screen Map" (`projects/16083894205752030478`) — 6 screens + 5 labels |
 
 Every screen carries its full-length screenshot (verified: employee dashboard
-1080×9540, client dashboard 1080×9488, family dashboard 1080×4840) and each
-canvas card is sized to the real aspect ratio, one column per domain.
+1080×9540, client dashboard 1080×9488, family dashboard 1080×4840) and its
+`html_code` renders that capture on the canvas (same HTML step as the admin
+project, see §6), and each canvas card is sized to the real aspect ratio, one
+column per domain.
 
 Notes:
 - The client/family dashboards only show the sections their permissions allow;

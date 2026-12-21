@@ -25,5 +25,13 @@
     "family-invoices": true,
     "family-invoice-detail": true,
     "family-messaging": true
+  },
+  "htmlPushed": {
+    "family_home": true,
+    "family-appointments": true,
+    "family-appointment-detail": true,
+    "family-invoices": true,
+    "family-invoice-detail": true,
+    "family-messaging": true
   }
 }

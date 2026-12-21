@@ -34,5 +34,16 @@
     "client-family-invite": true,
     "client-service-confirmation": true,
     "client-messaging": true
+  },
+  "htmlPushed": {
+    "client_home": true,
+    "client-appointments": true,
+    "client-appointment-detail": true,
+    "client-invoices": true,
+    "client-invoice-detail": true,
+    "client-family-management": true,
+    "client-family-invite": true,
+    "client-service-confirmation": true,
+    "client-messaging": true
   }
 }

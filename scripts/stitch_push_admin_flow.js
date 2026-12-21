@@ -14,6 +14,7 @@
 require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const url = process.env.STITCH_API_URL_MCP;
 const apiKey = process.env.STITCH_API_KEY;
@@ -218,6 +219,76 @@ async function ensureScreenshots(state, nodes) {
   }
 }
 
+function buildScreenHtml(jpegPath, title) {
+  // Full-length capture shown edge to edge; the image scales to the card width.
+  const img = fs.readFileSync(jpegPath).toString('base64');
+  const safeTitle = String(title || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  return (
+    '<!doctype html><html><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>' + safeTitle + '</title>' +
+    '<style>html,body{margin:0;padding:0;background:#ffffff;overflow-x:hidden}' +
+    'img{display:block;width:100%;height:auto}</style></head>' +
+    '<body><img src="data:image/jpeg;base64,' + img + '" alt="' + safeTitle + '"></body></html>'
+  );
+}
+
+async function ensureHtml(state, nodes) {
+  state.htmlPushed = state.htmlPushed || {};
+  const tmpDir = path.join(FLOW_DIR, '.stitch_tmp');
+  fs.mkdirSync(tmpDir, { recursive: true });
+  for (const node of nodes) {
+    const screenName = state.screens[node.id];
+    if (!screenName || state.htmlPushed[node.id]) continue;
+    const fullFile = node.full || null;
+    if (!fullFile) continue; // only full-length captures are embedded
+    const pngPath = path.join(RAW_DIR, fullFile);
+    if (!fs.existsSync(pngPath)) {
+      console.error(`!! missing full capture for ${node.id} (${fullFile})`);
+      continue;
+    }
+    const jpg = path.join(tmpDir, `${node.id}.jpg`);
+    execFileSync('sips', ['--resampleWidth', '540', '-s', 'format', 'jpeg', '-s', 'formatOptions', '62', pngPath, '--out', jpg], {
+      stdio: 'ignore',
+    });
+    const html = buildScreenHtml(jpg, node.title);
+    fs.unlinkSync(jpg);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        await callTool(
+          'update_screen',
+          {
+            name: screenName,
+            htmlCodeBase64: Buffer.from(html).toString('base64'),
+            updateMask: ['html_code'],
+          },
+          240000
+        );
+        // Stitch re-renders the screenshot from the HTML; put the crisp full-res
+        // PNG back as the stored screenshot as well.
+        try {
+          const b64 = fs.readFileSync(pngPath).toString('base64');
+          await callTool('update_screen', { name: screenName, screenshotBase64: b64, updateMask: ['screenshot'] }, 180000);
+        } catch (e) {
+          console.error(`  screenshot refresh failed for ${node.id}: ${e.message.slice(0, 120)}`);
+        }
+        state.htmlPushed[node.id] = true;
+        saveState(state);
+        console.log(`rendered html ${node.id}`);
+        break;
+      } catch (e) {
+        console.error(`  html update failed for ${node.id} (attempt ${attempt + 1}): ${e.message.slice(0, 160)}`);
+        await sleep(3000);
+      }
+    }
+  }
+  try {
+    fs.rmdirSync(tmpDir);
+  } catch (_) {
+    // not empty or already gone
+  }
+}
+
 async function applyLayout(state, flow) {
   const W = 320;
   const H = 711;
@@ -339,6 +410,7 @@ async function applyLayout(state, flow) {
   await ensureProject(state);
   if (!skipGenerate) await ensureScreens(state, flow.nodes);
   if (!skipScreens) await ensureScreenshots(state, flow.nodes);
+  if (!skipScreens) await ensureHtml(state, flow.nodes);
   if (!layoutOnly || true) await applyLayout(state, flow);
   console.log('done. project:', state.projectName);
 })().catch((e) => {
