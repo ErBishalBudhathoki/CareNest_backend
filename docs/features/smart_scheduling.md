@@ -1,5 +1,7 @@
 # Smart Scheduling
 
+> Part of the 2026-12-19 → 2026-12-22 session — see the master log: [session_achievements_2026-12-22.md](session_achievements_2026-12-22.md) and the index [README.md](README.md).
+
 Smart Scheduling turns **clients' expected services** (normal core supports and
 SIL) plus **employee availability** into a **draft schedule**. The admin reviews
 the proposed employees, swaps or skips slots, and approves — approval writes the

@@ -1,5 +1,7 @@
 # Employee Offline Mode
 
+> Part of the 2026-12-19 → 2026-12-22 session — see the master log: [session_achievements_2026-12-22.md](session_achievements_2026-12-22.md) and the index [README.md](README.md).
+
 Workers often log shift information in low-coverage areas. Offline Mode keeps
 those actions on the device and replays them safely when connectivity returns.
 

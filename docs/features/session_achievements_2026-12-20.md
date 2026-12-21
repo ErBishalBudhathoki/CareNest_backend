@@ -1,5 +1,7 @@
 # Session Achievements — 2026-12-20
 
+> Part of the 2026-12-19 → 2026-12-22 session — see the master log: [session_achievements_2026-12-22.md](session_achievements_2026-12-22.md) and the index [README.md](README.md).
+
 Detailed record of what was built, fixed, verified, and decided in this session.
 Covers three workstreams:
 
