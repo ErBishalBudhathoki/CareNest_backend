@@ -128,8 +128,8 @@
     },
     {
       "id": "employee-shift-detail",
-      "title": "Shift Detail",
-      "subtitle": "Opened from an upcoming shift card on the dashboard",
+      "title": "Client Details (Shift Detail)",
+      "subtitle": "Opened from an upcoming or ongoing shift card on the dashboard: client info, schedule, recent visits, shift timer, End Shift, View in Map, Add Notes",
       "domain": "shifts",
       "kind": "sub",
       "parents": [
