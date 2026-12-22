@@ -142,12 +142,13 @@
       "full": "full/employee-shift-detail.png",
       "fullSize": [
         1080,
-        4696
+        4680
       ],
       "scrolls": [
         "scroll/employee-shift-detail_s2.png",
         "scroll/employee-shift-detail_s3.png",
-        "scroll/employee-shift-detail_s4.png"
+        "scroll/employee-shift-detail_s4.png",
+        "scroll/employee-shift-detail_s5.png"
       ]
     },
     {

@@ -90,35 +90,36 @@ def _sig_cost(sa, sb, rows, dy, skip_top, skip_bot):
 
 
 def find_shift(prev_path, next_path):
-    """Pixels the content moved up between the two frames (0 if none)."""
-    # coarse pass at 1/20 scale (54 x 120)
-    a = row_sigs(gray(prev_path, 54, 120), 54, 120)
-    b = row_sigs(gray(next_path, 54, 120), 54, 120)
+    """Pixels the content moved up between the two frames (0 if none).
+
+    A full search at 1/8 scale (135 x 300) followed by a 1/4-scale refine.
+    Table-like screens repeat similar rows, so a coarse 1/20 pass can lock onto
+    the wrong row; 1/8 keeps the signal sharp enough to pick the true offset.
+    """
+    a8 = row_sigs(gray(prev_path, 135, 300), 135, 300, samples=24)
+    b8 = row_sigs(gray(next_path, 135, 300), 135, 300, samples=24)
     coarse = []
-    for dy in range(1, 72):
-        c, n = _sig_cost(a, b, 120, dy, 20, 12)
-        if c is not None and n >= 15:
+    for dy in range(1, 230):
+        c, n = _sig_cost(a8, b8, 300, dy, 40, 20)
+        if c is not None and n >= 35:
             coarse.append((c, dy))
     if not coarse:
         return 0
     coarse.sort()
-    median = sorted(c for c, _ in coarse)[len(coarse) // 2]
-    if coarse[0][0] > median * 0.85:
-        return 0
-    # refine at 1/4 scale (270 x 600)
+    # Refine at 1/4 scale (270 x 600) around the best coarse offset.
     a4 = row_sigs(gray(prev_path, 270, 600), 270, 600, samples=30)
     b4 = row_sigs(gray(next_path, 270, 600), 270, 600, samples=30)
     zero_cost, _ = _sig_cost(a4, b4, 600, 0, 100, 60)
     if zero_cost is not None and zero_cost < 3:
         return 0  # identical frames
-    d0 = coarse[0][1] * 20 // 4
+    d0 = coarse[0][1] * 8 // 4
     fine = []
-    for dy in range(max(1, d0 - 12), d0 + 13):
+    for dy in range(max(1, d0 - 5), d0 + 6):
         c, n = _sig_cost(a4, b4, 600, dy, 100, 60)
-        if c is not None and n >= 100:
+        if c is not None and n >= 30:
             fine.append((c, dy))
     if not fine:
-        return coarse[0][1] * 20
+        return coarse[0][1] * 8
     fine.sort()
     if zero_cost is not None and fine[0][0] >= zero_cost * 0.85:
         return 0
@@ -152,22 +153,31 @@ def _same_row_prefix(path_a, path_b, from_top=True, scale=270, h=600, tol=1.6, c
     return last_good * 4
 
 
-def scroll_capture(screen_id, max_frames=10, swipe_ms=600, settle=1.3):
-    """Screenshot the screen at the top, then after each scroll until the bottom."""
+def scroll_capture(screen_id, max_frames=16, swipe_ms=1000, settle=1.8):
+    """Screenshot the screen at the top, then after each scroll until the bottom.
+
+    Uses a short, slow swipe (500 px over 1 s) so the list does not fling past
+    the next frame — a long swipe keeps scrolling after release and leaves too
+    little overlap for reliable stitching on table-heavy screens.
+    """
     frames = []
     top = screencap(os.path.join(SCROLL, f"{screen_id}_s1.png"))
     frames.append(top)
     probe = os.path.join(SCROLL, f"_probe_{screen_id}.png")
     for i in range(2, max_frames + 1):
-        flow.adb("shell", "input", "swipe", "540", "2000", "540", "900", str(swipe_ms))
+        flow.adb("shell", "input", "swipe", "540", "1600", "540", "1100", str(swipe_ms))
         time.sleep(settle)
         screencap(probe)
         d = find_shift(frames[-1], probe)
-        if d <= 12:
+        if d <= 0:
             break
+        # Keep even a small final scroll: the last rows of the page can sit
+        # just past the previous viewport and would otherwise be cut off.
         dest = os.path.join(SCROLL, f"{screen_id}_s{i}.png")
         shutil.move(probe, dest)
         frames.append(dest)
+        if d <= 12:
+            break
     if os.path.exists(probe):
         os.remove(probe)
     return frames
